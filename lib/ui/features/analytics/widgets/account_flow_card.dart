@@ -169,7 +169,6 @@ class _AccountFlowRow extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 2),
-<<<<<<< HEAD
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
@@ -177,38 +176,24 @@ class _AccountFlowRow extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-=======
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
->>>>>>> 95693041c9b8b754ff3baef268a675998e06c315
                           formatMaskedAmount(
                             flow.incomeInBase,
                             hidden: privacyHidden,
                             showPlusSign: true,
                             omitZeroDecimals: true,
                           ),
-<<<<<<< HEAD
-=======
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
->>>>>>> 95693041c9b8b754ff3baef268a675998e06c315
                           style: theme.textTheme.labelSmall?.copyWith(
                             fontSize: 11,
                             color: AppTheme.incomeColor(context),
                             fontWeight: FontWeight.w700,
                             fontFeatures: AppTheme.tabularFigures,
                           ),
-<<<<<<< HEAD
                         ),
                         Text(
                           ' • ',
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
-=======
->>>>>>> 95693041c9b8b754ff3baef268a675998e06c315
                         ),
                         Text(
                           privacyHidden
@@ -225,32 +210,8 @@ class _AccountFlowRow extends StatelessWidget {
                             fontFeatures: AppTheme.tabularFigures,
                           ),
                         ),
-<<<<<<< HEAD
                       ],
                     ),
-=======
-                      ),
-                      Flexible(
-                        child: Text(
-                          privacyHidden
-                              ? '•••• ${flow.expenseInBase.currency.symbol}'
-                              : (flow.expenseInBase.isZero
-                                  ? flow.expenseInBase
-                                      .format(omitZeroDecimals: true)
-                                  : (-flow.expenseInBase)
-                                      .format(omitZeroDecimals: true)),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            fontSize: 11,
-                            color: AppTheme.expenseColor(context),
-                            fontWeight: FontWeight.w700,
-                            fontFeatures: AppTheme.tabularFigures,
-                          ),
-                        ),
-                      ),
-                    ],
->>>>>>> 95693041c9b8b754ff3baef268a675998e06c315
                   ),
                 ],
               ),
