@@ -1,0 +1,23 @@
+{
+  "@@locale": "en",
+  "appTitle": "Kapital",
+  "navOverview": "Overview",
+  "navPlanner": "Planner",
+  "navClients": "Clients",
+  "navTransactions": "Transactions",
+  "navAnalytics": "Analytics",
+  "navAccounts": "Wallets",
+  "navBudgets": "Budgets",
+  "settingsTitle": "Settings",
+  "totalCapital": "Total Net Worth",
+  "income": "Income",
+  "expenses": "Expenses",
+  "transfer": "Transfer",
+  "newOperation": "New Entry",
+  "baseCurrency": "Base Currency",
+  "languageTitle": "App Language",
+  "languageSubtitle": "Switches the language across all screens immediately",
+  "resetDataTitle": "Reset All Data",
+  "resetDataButton": "Reset All",
+  "resetDataSuccess": "All data has been reset to a clean state"
+}

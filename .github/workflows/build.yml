@@ -1,0 +1,87 @@
+name: Build Kapital (Android APK & iOS IPA)
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      build_ios:
+        description: "Also build unsigned iOS IPA for SideStore"
+        required: false
+        default: true
+        type: boolean
+
+jobs:
+  build-android:
+    name: Android APK (Release)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run static analysis
+        run: dart analyze
+
+      - name: Run tests
+        run: flutter test
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Prepare APK artifact
+        run: cp build/app/outputs/flutter-apk/app-release.apk Kapital.apk
+
+      - name: Upload Kapital.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kapital-Android-APK
+          path: Kapital.apk
+          retention-days: 30
+
+  build-ios-sidestore:
+    name: iOS IPA (SideStore unsigned)
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_ios == true }}
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build unsigned iOS release
+        run: flutter build ios --release --no-codesign
+
+      - name: Package SideStore IPA
+        run: |
+          mkdir -p ipa_stage/Payload
+          cp -R build/ios/iphoneos/Runner.app ipa_stage/Payload/
+          (cd ipa_stage && zip -qr ../Kapital.ipa Payload)
+
+      - name: Upload Kapital.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kapital-iOS-IPA
+          path: Kapital.ipa
+          retention-days: 30

@@ -1,0 +1,23 @@
+{
+  "@@locale": "ru",
+  "appTitle": "Капитал",
+  "navOverview": "Обзор",
+  "navPlanner": "План дня",
+  "navClients": "Клиенты",
+  "navTransactions": "Операции",
+  "navAnalytics": "Аналитика",
+  "navAccounts": "Кошельки",
+  "navBudgets": "Бюджеты",
+  "settingsTitle": "Настройки",
+  "totalCapital": "Общий капитал",
+  "income": "Доходы",
+  "expenses": "Расходы",
+  "transfer": "Перевод",
+  "newOperation": "Новая операция",
+  "baseCurrency": "Базовая валюта",
+  "languageTitle": "Язык интерфейса",
+  "languageSubtitle": "Мгновенно переключает язык всех разделов приложения",
+  "resetDataTitle": "Сбросить все данные",
+  "resetDataButton": "Сбросить всё",
+  "resetDataSuccess": "Все данные сброшены к чистому состоянию"
+}
