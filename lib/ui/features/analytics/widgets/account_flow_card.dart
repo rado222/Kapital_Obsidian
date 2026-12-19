@@ -169,44 +169,49 @@ class _AccountFlowRow extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      Text(
-                        formatMaskedAmount(
-                          flow.incomeInBase,
-                          hidden: privacyHidden,
-                          showPlusSign: true,
-                          omitZeroDecimals: true,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          formatMaskedAmount(
+                            flow.incomeInBase,
+                            hidden: privacyHidden,
+                            showPlusSign: true,
+                            omitZeroDecimals: true,
+                          ),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontSize: 11,
+                            color: AppTheme.incomeColor(context),
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: AppTheme.tabularFigures,
+                          ),
                         ),
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontSize: 11,
-                          color: AppTheme.incomeColor(context),
-                          fontWeight: FontWeight.w700,
-                          fontFeatures: AppTheme.tabularFigures,
+                        Text(
+                          ' • ',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                      Text(
-                        '  •  ',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                        Text(
+                          privacyHidden
+                              ? '•••• ${flow.expenseInBase.currency.symbol}'
+                              : (flow.expenseInBase.isZero
+                                  ? flow.expenseInBase
+                                      .format(omitZeroDecimals: true)
+                                  : (-flow.expenseInBase)
+                                      .format(omitZeroDecimals: true)),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontSize: 11,
+                            color: AppTheme.expenseColor(context),
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: AppTheme.tabularFigures,
+                          ),
                         ),
-                      ),
-                      Text(
-                        privacyHidden
-                            ? '•••• ${flow.expenseInBase.currency.symbol}'
-                            : (flow.expenseInBase.isZero
-                                ? flow.expenseInBase
-                                    .format(omitZeroDecimals: true)
-                                : (-flow.expenseInBase)
-                                    .format(omitZeroDecimals: true)),
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontSize: 11,
-                          color: AppTheme.expenseColor(context),
-                          fontWeight: FontWeight.w700,
-                          fontFeatures: AppTheme.tabularFigures,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),

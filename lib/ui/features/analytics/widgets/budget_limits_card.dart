@@ -259,22 +259,32 @@ class _BudgetProgressRow extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  '${formatMaskedAmount(progress.spentInBase, hidden: privacyHidden, omitZeroDecimals: true)} / ${formatMaskedAmount(progress.limitInBase, hidden: privacyHidden, omitZeroDecimals: true)}',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontFeatures: AppTheme.tabularFigures,
+                Flexible(
+                  child: Text(
+                    '${formatMaskedAmount(progress.spentInBase, hidden: privacyHidden, omitZeroDecimals: true)} / ${formatMaskedAmount(progress.limitInBase, hidden: privacyHidden, omitZeroDecimals: true)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontFeatures: AppTheme.tabularFigures,
+                    ),
                   ),
                 ),
-                Text(
-                  remainingLabel,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: isExceeded
-                        ? AppTheme.expenseColor(context)
-                        : theme.colorScheme.onSurfaceVariant,
-                    fontWeight:
-                        isExceeded ? FontWeight.w700 : FontWeight.w500,
-                    fontFeatures: AppTheme.tabularFigures,
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    remainingLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: isExceeded
+                          ? AppTheme.expenseColor(context)
+                          : theme.colorScheme.onSurfaceVariant,
+                      fontWeight:
+                          isExceeded ? FontWeight.w700 : FontWeight.w500,
+                      fontFeatures: AppTheme.tabularFigures,
+                    ),
                   ),
                 ),
               ],

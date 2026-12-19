@@ -162,15 +162,20 @@ class _CashflowChartsSectionState extends State<CashflowChartsSection> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      context.tr('Движение по дням', 'Daily Cashflow'),
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
+                    Expanded(
+                      child: Text(
+                        context.tr('Движение по дням', 'Daily Cashflow'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         if (_barFilter != _DailyChartFilter.expense)
                           LegendDot(
@@ -672,7 +677,9 @@ class _CashflowChartsSectionState extends State<CashflowChartsSection> {
           ),
           BarChartRodData(
             fromY: 0,
-            toY: -(day.expenseMinor / currency.minorFactor),
+            toY: day.expenseMinor == 0
+                ? 0.0
+                : -(day.expenseMinor / currency.minorFactor),
             color: AppTheme.expenseColor(context),
             width: divergingWidth,
             borderRadius:

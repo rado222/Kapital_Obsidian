@@ -225,9 +225,12 @@ void main() {
       ),
     ];
 
+    final fakeRepo = _FakeSettingsRepo();
+
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          ledgerRepositoryProvider.overrideWithValue(fakeRepo),
           localeCodeProvider.overrideWith((_) => Stream.value('ru')),
           themeModeCodeProvider.overrideWith((_) => Stream.value('system')),
           privacyModeSettingProvider.overrideWith((_) => Stream.value(false)),

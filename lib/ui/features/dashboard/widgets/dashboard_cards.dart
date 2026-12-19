@@ -146,15 +146,19 @@ class NetWorthHeroCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  Text(
-                    context.tr(
-                      '${formatMaskedAmount(summary.periodNetFlow, hidden: privacyHidden, showPlusSign: true, omitZeroDecimals: true)} за месяц',
-                      '${formatMaskedAmount(summary.periodNetFlow, hidden: privacyHidden, showPlusSign: true, omitZeroDecimals: true)} this month',
-                    ),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: Colors.white.withValues(alpha: 0.92),
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: AppTheme.tabularFigures,
+                  Flexible(
+                    child: Text(
+                      context.tr(
+                        '${formatMaskedAmount(summary.periodNetFlow, hidden: privacyHidden, showPlusSign: true, omitZeroDecimals: true)} за месяц',
+                        '${formatMaskedAmount(summary.periodNetFlow, hidden: privacyHidden, showPlusSign: true, omitZeroDecimals: true)} this month',
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: Colors.white.withValues(alpha: 0.92),
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
                     ),
                   ),
                 ],

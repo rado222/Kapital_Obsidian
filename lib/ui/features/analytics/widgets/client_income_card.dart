@@ -69,10 +69,14 @@ class ClientIncomeCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Text(
-                  context.tr('Доходы по клиентам', 'Client Income'),
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
+                Flexible(
+                  child: Text(
+                    context.tr('Доходы по клиентам', 'Client Income'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
                 if (clientTotal.isPositive) ...[
