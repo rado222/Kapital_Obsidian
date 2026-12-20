@@ -1006,6 +1006,8 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(find.text('Инструкция по приложению'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Инструкция по приложению'));
     await tester.pumpAndSettle();
     expect(find.text('Гид по Капиталу · 1/5'), findsOneWidget);
