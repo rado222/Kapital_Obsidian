@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -63,6 +64,7 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
   late Currency _currency;
   late AccountType _type;
   late AccountPurpose _purpose;
+  bool _purposeTouched = false;
   late int _colorArgb;
   late bool _includeInTotal;
   String? _selectedSkinId;
@@ -86,6 +88,20 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
     _purpose = acc == null
         ? widget.initialPurpose
         : (purposes[acc.id] ?? AccountPurpose.personal);
+    if (acc != null && !purposes.containsKey(acc.id)) {
+      unawaited(
+        ref.read(accountPurposesProvider.future).then(
+          (loadedPurposes) {
+            if (!mounted || _purposeTouched) return;
+            setState(() {
+              _purpose =
+                  loadedPurposes[acc.id] ?? AccountPurpose.personal;
+            });
+          },
+          onError: (Object _) {},
+        ),
+      );
+    }
     _colorArgb = acc?.colorArgb ?? AppIcons.paletteColors.first;
     _includeInTotal = acc?.includeInTotal ?? true;
     final skins = ref.read(accountSkinsProvider).value ?? const <String, String>{};
@@ -327,8 +343,10 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
                 ),
               ],
               selected: {_purpose},
-              onSelectionChanged: (selection) =>
-                  setState(() => _purpose = selection.first),
+              onSelectionChanged: (selection) => setState(() {
+                _purposeTouched = true;
+                _purpose = selection.first;
+              }),
             ),
             const SizedBox(height: 10),
             Row(
