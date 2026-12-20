@@ -15,6 +15,10 @@ final GoRouter appRouter = GoRouter(
   initialLocation: '/overview',
   routes: [
     GoRoute(
+      path: '/services',
+      builder: (context, state) => const ServiceCatalogScreen(),
+    ),
+    GoRoute(
       path: '/settings',
       builder: (context, state) => const SettingsScreen(),
     ),
