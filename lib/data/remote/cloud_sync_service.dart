@@ -46,13 +46,11 @@ class FlutterSecureKeyValueStore implements SecureKeyValueStore {
 /// via Supabase `public.kapital_vaults` with optimistic revision conflict checks.
 class CloudSyncService {
   CloudSyncService({
-    required LedgerRepository repository,
-    required BackupFileService backupFileService,
+    required this._repository,
+    required this._backupFileService,
     SupabaseVaultClient? client,
     SecureKeyValueStore? secureStore,
-  })  : _repository = repository,
-        _backupFileService = backupFileService,
-        _client = client ?? SupabaseVaultClient(),
+  })  : _client = client ?? SupabaseVaultClient(),
         _store = secureStore ?? const FlutterSecureKeyValueStore();
 
   static const String _kUrl = 'kapital_sync_url';
