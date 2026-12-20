@@ -751,7 +751,7 @@ void main() {
     expect(find.text('Активный Клиент'), findsOneWidget);
     expect(find.text('Давний Клиент'), findsOneWidget);
 
-    await tester.tap(find.text('Давно не были'));
+    await tester.tap(find.textContaining('Давно не были'));
     await tester.pumpAndSettle();
     expect(find.text('Давний Клиент'), findsOneWidget);
     expect(find.text('Активный Клиент'), findsNothing);
