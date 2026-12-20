@@ -26,6 +26,7 @@ abstract interface class LedgerRepository {
     DateTime? toExclusive,
     String? clientId,
   });
+  Stream<List<ServiceOffering>> watchServices();
   Stream<List<DailyTask>> watchDailyTasks({
     DateTime? from,
     DateTime? toExclusive,
@@ -114,6 +115,10 @@ abstract interface class LedgerRepository {
   });
 
   Future<void> deleteClient(String clientId);
+
+  Future<void> upsertService(ServiceOffering service);
+
+  Future<void> deleteService(String serviceId);
 
   Future<ClientAppointment> scheduleAppointment({
     required String clientId,
