@@ -52,6 +52,7 @@ dependencies:
   local_auth: ^3.0.4
   flutter_secure_storage: ^11.2.0
   http: ^1.7.0
+  pdf: ^3.14.0
   equatable: ^3.0.0
 
 dev_dependencies:
@@ -77,6 +78,7 @@ flutter:
   assets:
     - assets/onboarding/
     - assets/card_skins/
+    - assets/fonts/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

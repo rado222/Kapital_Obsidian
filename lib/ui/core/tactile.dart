@@ -104,9 +104,17 @@ class _TactileGradientCardState extends State<TactileGradientCard> {
     final isDark = AppTheme.isDark(context);
     final skin = widget.skin;
     final customPath = widget.customSkinPath;
-    final hasArtwork = skin != null || customPath != null;
+    final hasBasicStyle = customPath == null && (skin?.isBasicStyle ?? false);
+    final hasImageArtwork = customPath != null || (skin?.assetPath != null);
+    final hasVisualSkin = hasBasicStyle || hasImageArtwork;
     final isLightArtwork = skin?.isLightArtwork ?? false;
     final isGif = CardSkinCatalog.isGifPath(customPath ?? skin?.assetPath);
+    final effectiveColors = hasBasicStyle
+        ? skin!.gradientColorsArgb!.map(Color.new).toList()
+        : widget.colors;
+    final basicGlowColor = hasBasicStyle && skin!.glowColorArgb != null
+        ? Color(skin.glowColorArgb!)
+        : null;
 
     return Listener(
       onPointerDown: widget.onTap == null
@@ -124,7 +132,7 @@ class _TactileGradientCardState extends State<TactileGradientCard> {
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: isDark ? 0.36 : 0.14),
-                blurRadius: hasArtwork ? 18 : 14,
+                blurRadius: hasVisualSkin ? 18 : 14,
                 offset: const Offset(0, 6),
               ),
             ],
@@ -138,18 +146,18 @@ class _TactileGradientCardState extends State<TactileGradientCard> {
               height: widget.height,
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: widget.colors,
+                  colors: effectiveColors,
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
                 borderRadius: radius,
                 border: Border.all(
-                  color: hasArtwork
-                      ? Colors.white.withValues(alpha: 0.22)
+                  color: hasVisualSkin
+                      ? (basicGlowColor ?? Colors.white).withValues(alpha: 0.24)
                       : (isDark
-                          ? AppTheme.obsidianBorder
+                          ? AppTheme.hairlineColor(context)
                           : Colors.white.withValues(alpha: 0.18)),
-                  width: isDark && !hasArtwork ? 1.0 : 0.75,
+                  width: isDark && !hasVisualSkin ? 1.0 : 0.8,
                 ),
               ),
               child: InkWell(
@@ -165,7 +173,7 @@ class _TactileGradientCardState extends State<TactileGradientCard> {
                 child: Stack(
                   fit: StackFit.passthrough,
                   children: [
-                    if (hasArtwork) ...[
+                    if (hasImageArtwork) ...[
                       Positioned.fill(
                         child: customPath != null
                             ? Image.file(
@@ -177,7 +185,7 @@ class _TactileGradientCardState extends State<TactileGradientCard> {
                                     const SizedBox.shrink(),
                               )
                             : Image.asset(
-                                skin!.assetPath,
+                                skin!.assetPath!,
                                 fit: BoxFit.cover,
                                 alignment: Alignment.centerRight,
                                 filterQuality: FilterQuality.medium,
@@ -223,6 +231,62 @@ class _TactileGradientCardState extends State<TactileGradientCard> {
                           ),
                         ),
                       ),
+                    ] else if (hasBasicStyle) ...[
+                      if (basicGlowColor != null)
+                        Positioned(
+                          right: -28,
+                          top: -28,
+                          child: IgnorePointer(
+                            child: Container(
+                              width: 132,
+                              height: 132,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: RadialGradient(
+                                  colors: [
+                                    basicGlowColor.withValues(alpha: 0.30),
+                                    basicGlowColor.withValues(alpha: 0.0),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                stops: const [0.0, 0.42, 1.0],
+                                colors: [
+                                  Colors.white.withValues(alpha: 0.12),
+                                  Colors.transparent,
+                                  Colors.black.withValues(alpha: 0.18),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (skin?.badgeText != null)
+                        Positioned(
+                          right: 12,
+                          bottom: 9,
+                          child: IgnorePointer(
+                            child: Text(
+                              skin!.badgeText!,
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 1.4,
+                                color: (basicGlowColor ?? Colors.white)
+                                    .withValues(alpha: 0.55),
+                              ),
+                            ),
+                          ),
+                        ),
                     ] else if (widget.showSheen && !isDark) ...[
                       Positioned(
                         right: -36,
@@ -248,7 +312,7 @@ class _TactileGradientCardState extends State<TactileGradientCard> {
                       padding: widget.padding,
                       child: widget.child,
                     ),
-                    if (hasArtwork && widget.showFxBadge)
+                    if (hasImageArtwork && widget.showFxBadge)
                       Positioned(
                         right: 10,
                         bottom: 10,

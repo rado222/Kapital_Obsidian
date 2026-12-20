@@ -119,6 +119,9 @@ class DriftLedgerRepository implements LedgerRepository {
   Stream<String> watchThemeModeCode() => _settings.watchThemeModeCode();
 
   @override
+  Stream<String> watchThemePresetCode() => _settings.watchThemePresetCode();
+
+  @override
   Stream<bool> watchPrivacyMode() => _settings.watchPrivacyMode();
 
   @override
@@ -429,6 +432,10 @@ class DriftLedgerRepository implements LedgerRepository {
   @override
   Future<void> setThemeModeCode(String mode) =>
       _settings.setThemeModeCode(mode);
+
+  @override
+  Future<void> setThemePresetCode(String presetCode) =>
+      _settings.setThemePresetCode(presetCode);
 
   @override
   Future<void> setPrivacyMode({required bool hidden}) =>

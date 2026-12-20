@@ -474,12 +474,14 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
                         _colorArgb = skin.accentColorArgb;
                       });
                     },
-                    preview: Image.asset(
-                      skin.assetPath,
-                      fit: BoxFit.cover,
-                      alignment: Alignment.centerRight,
-                      filterQuality: FilterQuality.medium,
-                    ),
+                    preview: skin.isBasicStyle
+                        ? _BasicCardStyleThumb(skin: skin)
+                        : Image.asset(
+                            skin.assetPath!,
+                            fit: BoxFit.cover,
+                            alignment: Alignment.centerRight,
+                            filterQuality: FilterQuality.medium,
+                          ),
                   );
                 },
               ),
@@ -839,6 +841,62 @@ class _SkinThumbTile extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _BasicCardStyleThumb extends StatelessWidget {
+  const _BasicCardStyleThumb({required this.skin});
+
+  final CardSkin skin;
+
+  @override
+  Widget build(BuildContext context) {
+    final glow = skin.glowColorArgb != null ? Color(skin.glowColorArgb!) : null;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: skin.gradientColorsArgb!.map(Color.new).toList(),
+        ),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (glow != null)
+            Align(
+              alignment: Alignment.topRight,
+              child: Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      glow.withValues(alpha: 0.45),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          if (skin.badgeText != null)
+            Positioned(
+              left: 6,
+              bottom: 5,
+              child: Text(
+                skin.badgeText!,
+                style: TextStyle(
+                  fontSize: 7.5,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.8,
+                  color: (glow ?? Colors.white).withValues(alpha: 0.85),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

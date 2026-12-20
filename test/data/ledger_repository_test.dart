@@ -787,19 +787,23 @@ void main() {
     await repo.setBudgetScope(budget.id, BudgetScope.business);
     await repo.setBusinessTaxRateBps(600);
     await repo.setAppointmentReminderMinutes(60);
+    await repo.setThemePresetCode('amoled');
 
     expect((await repo.watchBudgetScopes().first)[budget.id], BudgetScope.business);
     expect(await repo.watchBusinessTaxRateBps().first, 600);
     expect(await repo.watchAppointmentReminderMinutes().first, 60);
+    expect(await repo.watchThemePresetCode().first, 'amoled');
 
     final backup = await repo.exportLedgerJson();
     await repo.resetAllData();
     expect(await repo.watchBusinessTaxRateBps().first, 400);
     expect(await repo.watchAppointmentReminderMinutes().first, 0);
+    expect(await repo.watchThemePresetCode().first, 'obsidian');
 
     await repo.importLedgerJson(backup);
     expect((await repo.watchBudgetScopes().first)[budget.id], BudgetScope.business);
     expect(await repo.watchBusinessTaxRateBps().first, 600);
     expect(await repo.watchAppointmentReminderMinutes().first, 60);
+    expect(await repo.watchThemePresetCode().first, 'amoled');
   });
 }

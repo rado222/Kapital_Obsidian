@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kapital/app/theme/app_theme.dart';
 import 'package:kapital/core/money/currency.dart';
 import 'package:kapital/core/money/exchange_rate.dart';
 import 'package:kapital/core/money/money.dart';
@@ -9,6 +10,7 @@ import 'package:kapital/data/local/app_database.dart';
 import 'package:kapital/data/local/app_lock_service.dart';
 import 'package:kapital/data/local/appointment_reminder_service.dart';
 import 'package:kapital/data/local/backup_file_service.dart';
+import 'package:kapital/data/local/tax_report_export_service.dart';
 import 'package:kapital/data/remote/cloud_sync_service.dart';
 import 'package:kapital/data/repositories/drift_ledger_repository.dart';
 import 'package:kapital/domain/models/account.dart';
@@ -38,6 +40,10 @@ final ledgerRepositoryProvider = Provider<LedgerRepository>((ref) {
 
 final backupFileServiceProvider = Provider<BackupFileService>((ref) {
   return BackupFileService();
+});
+
+final taxReportExportServiceProvider = Provider<TaxReportExportService>((ref) {
+  return TaxReportExportService();
 });
 
 final appointmentReminderServiceProvider =
@@ -71,6 +77,14 @@ final localeCodeProvider = StreamProvider<String>((ref) {
 
 final themeModeCodeProvider = StreamProvider<String>((ref) {
   return ref.watch(ledgerRepositoryProvider).watchThemeModeCode();
+});
+
+final themePresetCodeProvider = StreamProvider<String>((ref) {
+  return ref.watch(ledgerRepositoryProvider).watchThemePresetCode();
+});
+
+final themePresetProvider = Provider<AppThemePreset>((ref) {
+  return AppThemePreset.fromKey(ref.watch(themePresetCodeProvider).value);
 });
 
 final privacyModeSettingProvider = StreamProvider<bool>((ref) {
