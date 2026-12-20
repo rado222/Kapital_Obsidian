@@ -48,6 +48,18 @@ SQLite is opened with WAL and `synchronous=NORMAL`; no database encryption or ke
 
 The clipboard string is parsed as a whole. The audit branch now limits clipboard backup imports to 25 MB and each collection to 100,000 rows, then validates the backup before database mutation. This reduces oversized-input and partial-import risks. Runtime performance and user-facing error quality remain to be tested.
 
+## Product improvements added on the audit branch
+
+- Added a reusable client service catalog with price, currency, description, and duration. New appointments can prefill their details from the catalog; existing appointment values remain snapshots.
+- Added a personal/business purpose for each account. The mapping is stored in the existing settings table, so no SQLite schema migration is required and it is included in JSON backups.
+- Existing accounts without a saved purpose default to **Personal**. Users can change each account to **Business** in its editor.
+- Added personal/business wallet filters and separate account-balance totals.
+- Added separate personal/business income and expense summaries on the dashboard and purpose filters in analytics.
+- Client payments default to a business wallet when one is configured.
+- Transfers are excluded from income/expense totals, including transfers between personal and business wallets. The overall net-worth view continues to include both types of accounts.
+
+These changes separate reporting by the account used for the transaction; they do not yet provide legal/tax accounting, invoices, VAT treatment, or business-specific budgets. Existing account purpose assignments should be reviewed after upgrading because unmapped historical accounts are treated as personal.
+
 ## Positive controls observed
 
 - Money values are stored as integer minor units rather than floating-point amounts.
