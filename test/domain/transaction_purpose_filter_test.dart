@@ -28,6 +28,7 @@ void main() {
   const purposes = <String, AccountPurpose>{
     'personal-wallet': AccountPurpose.personal,
     'business-wallet': AccountPurpose.business,
+    'another-business-wallet': AccountPurpose.business,
   };
 
   test('income and expense are classified by their source account', () {
