@@ -621,7 +621,7 @@ void main() {
  
   test('service catalog survives backup restore and appointments keep price snapshots',
       () async {
-    final service = ServiceOffering(
+    const service = ServiceOffering(
       id: 'service_consult',
       name: 'Консультация',
       priceMinor: 350000,
@@ -636,7 +636,7 @@ void main() {
       name: 'Клиент для услуги',
       colorArgb: 0xFF0F766E,
     );
-    final appointment = await repo.scheduleAppointment(
+    await repo.scheduleAppointment(
       clientId: client.id,
       serviceTitle: service.name,
       scheduledAt: DateTime.utc(2026, 12, 21, 12),
