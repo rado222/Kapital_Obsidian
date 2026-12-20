@@ -5,6 +5,7 @@ import 'package:kapital/core/money/currency.dart';
 import 'package:kapital/core/money/exchange_rate.dart';
 import 'package:kapital/data/local/app_database.dart';
 import 'package:kapital/domain/models/client_appointment.dart';
+import 'package:kapital/domain/models/account.dart';
 import 'package:kapital/domain/models/work_schedule.dart';
 
 /// Handles settings, exchange rates, sync count, JSON export, and full data reset.
@@ -105,6 +106,55 @@ class DriftSettingsStore {
     return query.watchSingleOrNull().map(
           (row) => WorkScheduleConfig.fromJsonString(row?.value),
         );
+  }
+
+  Stream<Map<String, AccountPurpose>> watchAccountPurposes() {
+    final query = _db.select(_db.appSettingsTable)
+      ..where((t) => t.key.equals('account_purposes'));
+    return query.watchSingleOrNull().map((row) {
+      final raw = row?.value;
+      if (raw == null || raw.isEmpty) return const <String, AccountPurpose>{};
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is! Map) return const <String, AccountPurpose>{};
+        return {
+          for (final entry in decoded.entries)
+            if (entry.key is String && entry.value is String)
+              entry.key as String: AccountPurpose.fromKey(entry.value as String),
+        };
+      } on FormatException {
+        return const <String, AccountPurpose>{};
+      }
+    });
+  }
+
+  Future<void> setAccountPurpose(
+    String accountId,
+    AccountPurpose purpose,
+  ) async {
+    await _db.transaction(() async {
+      final row = await (_db.select(_db.appSettingsTable)
+            ..where((t) => t.key.equals('account_purposes')))
+          .getSingleOrNull();
+      final map = <String, String>{};
+      final raw = row?.value;
+      if (raw != null && raw.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(raw);
+          if (decoded is Map) {
+            for (final entry in decoded.entries) {
+              if (entry.key is String && entry.value is String) {
+                map[entry.key as String] = entry.value as String;
+              }
+            }
+          }
+        } on FormatException {
+          // Rebuild an invalid preference map from the requested value.
+        }
+      }
+      map[accountId] = purpose.storageKey;
+      await _putSetting('account_purposes', jsonEncode(map));
+    });
   }
 
   Stream<List<ServiceOffering>> watchServices() {
