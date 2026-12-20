@@ -163,10 +163,6 @@ class _FakeSettingsRepo implements LedgerRepository {
   Future<void> importLedgerJson(String jsonString) async {}
 
   @override
-  Stream<Map<String, AccountPurpose>> watchAccountPurposes() =>
-      Stream.value(const <String, AccountPurpose>{});
-
-  @override
   Stream<Map<String, BudgetScope>> watchBudgetScopes() =>
       Stream.value(const <String, BudgetScope>{});
 
