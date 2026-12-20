@@ -95,6 +95,8 @@ class _ScheduleAppointmentSheetState
   late TimeOfDay _time;
   late Currency _currency;
   _RepeatPreset _repeatPreset = _RepeatPreset.once;
+  String? _selectedServiceId;
+  int _durationMinutes = 60;
   bool _paidImmediately = false;
   String? _selectedAccountId;
   String? _errorText;
@@ -140,6 +142,9 @@ class _ScheduleAppointmentSheetState
   @override
   Widget build(BuildContext context) {
     final clients = ref.watch(clientsProvider).value ?? const <Client>[];
+    final services = (ref.watch(servicesProvider).value ?? const <ServiceOffering>[])
+        .where((service) => service.isActive)
+        .toList();
     final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
     final theme = Theme.of(context);
 
@@ -245,15 +250,74 @@ class _ScheduleAppointmentSheetState
               ),
             ],
             const SizedBox(height: 10),
+            if (services.isNotEmpty) ...[
+              DropdownButtonFormField<String?>(
+                initialValue: services.any((service) => service.id == _selectedServiceId)
+                    ? _selectedServiceId
+                    : null,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: context.tr('Услуга из прайса', 'Service from price list'),
+                  prefixIcon: const Icon(Icons.design_services_outlined, size: 18),
+                ),
+                items: [
+                  DropdownMenuItem<String?>(
+                    value: null,
+                    child: Text(context.tr('Ввести вручную', 'Enter manually')),
+                  ),
+                  ...services.map(
+                    (service) => DropdownMenuItem<String?>(
+                      value: service.id,
+                      child: Text(
+                        '${service.name} · ${service.durationMinutes} мин',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ],
+                onChanged: (id) {
+                  if (id == null) {
+                    setState(() => _selectedServiceId = null);
+                    return;
+                  }
+                  final service = services.firstWhere((item) => item.id == id);
+                  setState(() {
+                    _selectedServiceId = service.id;
+                    _serviceCtrl.text = service.name;
+                    _priceCtrl.text = Money(
+                      minorUnits: service.priceMinor,
+                      currency: service.currency,
+                    ).toPlainInputString();
+                    _currency = service.currency;
+                    _durationMinutes = service.durationMinutes;
+                  });
+                },
+              ),
+              const SizedBox(height: 10),
+            ],
             TextField(
               controller: _serviceCtrl,
               textInputAction: TextInputAction.next,
+              onChanged: (_) => setState(() => _selectedServiceId = null),
               decoration: InputDecoration(
                 labelText: context.tr('Услуга / работа', 'Service / work'),
                 prefixIcon: const Icon(Icons.work_outline_rounded, size: 18),
               ),
             ),
             const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                context.tr(
+                  'Длительность: $_durationMinutes мин.',
+                  'Duration: $_durationMinutes min.',
+                ),
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
             Row(
               children: [
                 Expanded(
@@ -487,6 +551,7 @@ class _ScheduleAppointmentSheetState
         scheduledAt: visitDate,
         priceMinor: parsedPrice.minorUnits,
         currency: _currency,
+        durationMinutes: _durationMinutes,
       );
 
       if (i == 0 && _paidImmediately && _selectedAccountId != null) {
