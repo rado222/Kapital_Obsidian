@@ -1,3 +1,13 @@
+val releaseKeystorePath = System.getenv("KAPITAL_RELEASE_KEYSTORE_PATH")
+val releaseStorePassword = System.getenv("KAPITAL_RELEASE_STORE_PASSWORD")
+val releaseKeyAlias = System.getenv("KAPITAL_RELEASE_KEY_ALIAS")
+val releaseKeyPassword = System.getenv("KAPITAL_RELEASE_KEY_PASSWORD")
+val releaseKeystoreFile = releaseKeystorePath?.let { file(it) }
+val hasReleaseSigning = releaseKeystoreFile?.isFile == true &&
+    !releaseStorePassword.isNullOrBlank() &&
+    !releaseKeyAlias.isNullOrBlank() &&
+    !releaseKeyPassword.isNullOrBlank()
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -29,11 +39,38 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseKeystoreFile!!
+                storePassword = releaseStorePassword!!
+                keyAlias = releaseKeyAlias!!
+                keyPassword = releaseKeyPassword!!
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
+    }
+}
+
+tasks.matching {
+    it.name == "preReleaseBuild" ||
+        it.name == "assembleRelease" ||
+        it.name == "bundleRelease"
+}.configureEach {
+    doFirst {
+        if (!hasReleaseSigning) {
+            throw GradleException(
+                "Release signing is not configured. Set KAPITAL_RELEASE_KEYSTORE_PATH, " +
+                    "KAPITAL_RELEASE_STORE_PASSWORD, KAPITAL_RELEASE_KEY_ALIAS and " +
+                    "KAPITAL_RELEASE_KEY_PASSWORD. Debug signing is not allowed for releases."
+            )
         }
     }
 }
