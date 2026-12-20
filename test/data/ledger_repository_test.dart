@@ -563,4 +563,145 @@ void main() {
     expect((await repo.watchQuickNotes().first).single.title, 'План');
     expect((await repo.watchAccountSkins().first)[rubAcc.id], 'naruto_kurama');
   });
+
+  test('rejects incomplete or malformed backups without replacing current data',
+      () async {
+    final account = await repo.createAccount(
+      name: 'Существующий счёт',
+      type: AccountType.card,
+      currency: CurrencyCatalog.rub,
+      initialBalanceMinor: 123450,
+      iconKey: 'card',
+      colorArgb: 0xFF1E3A8A,
+    );
+
+    final incomplete =
+        jsonDecode(await repo.exportLedgerJson()) as Map<String, dynamic>;
+    incomplete.remove('quick_notes');
+    await expectLater(
+      repo.importLedgerJson(jsonEncode(incomplete)),
+      throwsFormatException,
+    );
+
+    final malformed =
+        jsonDecode(await repo.exportLedgerJson()) as Map<String, dynamic>;
+    final accounts = malformed['accounts'] as List<dynamic>;
+    (accounts.single as Map<String, dynamic>)['cached_balance_minor'] =
+        'not-an-integer';
+    await expectLater(
+      repo.importLedgerJson(jsonEncode(malformed)),
+      throwsFormatException,
+    );
+
+    final remaining = await repo.watchAccounts().first;
+    expect(remaining.length, 1);
+    expect(remaining.single.id, account.id);
+    expect(remaining.single.cachedBalanceMinor, 123450);
+  });
+
+  test('rejects backups with duplicate account identifiers', () async {
+    await repo.createAccount(
+      name: 'Счёт',
+      type: AccountType.card,
+      currency: CurrencyCatalog.rub,
+      initialBalanceMinor: 1000,
+      iconKey: 'card',
+      colorArgb: 0xFF1E3A8A,
+    );
+    final backup =
+        jsonDecode(await repo.exportLedgerJson()) as Map<String, dynamic>;
+    final accounts = backup['accounts'] as List<dynamic>;
+    accounts.add(Map<String, dynamic>.from(accounts.single as Map));
+    await expectLater(
+      repo.importLedgerJson(jsonEncode(backup)),
+      throwsFormatException,
+    );
+    expect((await repo.watchAccounts().first).length, 1);
+  });
+ 
+  test('service catalog survives backup restore and appointments keep price snapshots',
+      () async {
+    const service = ServiceOffering(
+      id: 'service_consult',
+      name: 'Консультация',
+      priceMinor: 350000,
+      currency: CurrencyCatalog.rub,
+      durationMinutes: 45,
+      description: 'Первичная встреча',
+    );
+    await repo.upsertService(service);
+    expect((await repo.watchServices().first).single.priceMinor, 350000);
+
+    final client = await repo.upsertClient(
+      name: 'Клиент для услуги',
+      colorArgb: 0xFF0F766E,
+    );
+    await repo.scheduleAppointment(
+      clientId: client.id,
+      serviceTitle: service.name,
+      scheduledAt: DateTime.utc(2026, 12, 21, 12),
+      priceMinor: service.priceMinor,
+      currency: service.currency,
+      durationMinutes: service.durationMinutes,
+    );
+
+    await repo.upsertService(
+      ServiceOffering(
+        id: service.id,
+        name: service.name,
+        priceMinor: 500000,
+        currency: CurrencyCatalog.rub,
+        durationMinutes: 60,
+      ),
+    );
+
+    final appointmentSnapshot = (await repo.watchAppointments().first).single;
+    expect(appointmentSnapshot.priceMinor, 350000);
+    expect(appointmentSnapshot.durationMinutes, 45);
+
+    final backup = await repo.exportLedgerJson();
+    await repo.resetAllData();
+    expect(await repo.watchServices().first, isEmpty);
+    await repo.importLedgerJson(backup);
+
+    final restoredService = (await repo.watchServices().first).single;
+    expect(restoredService.priceMinor, 500000);
+    expect(restoredService.durationMinutes, 60);
+    final restoredAppointment = (await repo.watchAppointments().first).single;
+    expect(restoredAppointment.priceMinor, 350000);
+    expect(restoredAppointment.durationMinutes, 45);
+  });
+ 
+  test('keeps personal and business account purposes separate through backup restore',
+      () async {
+    final personal = await repo.createAccount(
+      name: 'Личная карта',
+      type: AccountType.card,
+      currency: CurrencyCatalog.rub,
+      initialBalanceMinor: 125000,
+      iconKey: 'card',
+      colorArgb: 0xFF1E3A8A,
+    );
+    final business = await repo.createAccount(
+      name: 'Рабочий счёт',
+      type: AccountType.card,
+      currency: CurrencyCatalog.eur,
+      initialBalanceMinor: 45000,
+      iconKey: 'card',
+      colorArgb: 0xFF0F766E,
+    );
+
+    await repo.setAccountPurpose(business.id, AccountPurpose.business);
+    final purposesBefore = await repo.watchAccountPurposes().first;
+    expect(purposesBefore[personal.id], isNull);
+    expect(purposesBefore[business.id], AccountPurpose.business);
+
+    final backup = await repo.exportLedgerJson();
+    await repo.resetAllData();
+    await repo.importLedgerJson(backup);
+
+    final purposesAfter = await repo.watchAccountPurposes().first;
+    expect(purposesAfter[business.id], AccountPurpose.business);
+    expect(purposesAfter[personal.id], isNull);
+  });
 }

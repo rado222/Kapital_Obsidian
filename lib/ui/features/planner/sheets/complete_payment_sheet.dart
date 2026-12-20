@@ -47,6 +47,7 @@ class _CompletePaymentSheet extends ConsumerStatefulWidget {
 class _CompletePaymentSheetState extends ConsumerState<_CompletePaymentSheet> {
   late final TextEditingController _amountCtrl;
   String? _selectedAccountId;
+  bool _accountManuallySelected = false;
   String? _errorText;
 
   @override
@@ -68,13 +69,30 @@ class _CompletePaymentSheetState extends ConsumerState<_CompletePaymentSheet> {
   @override
   Widget build(BuildContext context) {
     final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
+    final purposes =
+        ref.watch(accountPurposesProvider).value ??
+            const <String, AccountPurpose>{};
     final theme = Theme.of(context);
 
-    if (_selectedAccountId == null && accounts.isNotEmpty) {
+    if (!_accountManuallySelected && accounts.isNotEmpty) {
+      final businessAccounts = accounts
+          .where(
+            (account) =>
+                (purposes[account.id] ?? AccountPurpose.personal) ==
+                AccountPurpose.business,
+          )
+          .toList();
+      final matchingBusinessCurrency = businessAccounts
+          .where((a) => a.currency.code == widget.appointment.currency.code)
+          .firstOrNull;
       final matchingCurrency = accounts
           .where((a) => a.currency.code == widget.appointment.currency.code)
           .firstOrNull;
-      _selectedAccountId = (matchingCurrency ?? accounts.first).id;
+      _selectedAccountId =
+          (matchingBusinessCurrency ?? businessAccounts.firstOrNull ??
+                  matchingCurrency ??
+                  accounts.first)
+              .id;
     }
 
     final selectedAcc =
@@ -124,7 +142,10 @@ class _CompletePaymentSheetState extends ConsumerState<_CompletePaymentSheet> {
           const SizedBox(height: 6),
           if (accounts.isEmpty)
             OutlinedButton.icon(
-              onPressed: () => showAccountEditorSheet(context),
+              onPressed: () => showAccountEditorSheet(
+                context,
+                initialPurpose: AccountPurpose.business,
+              ),
               icon: const Icon(Icons.add_card_rounded, size: 17),
               label: Text(
                 context.tr('Сначала добавьте кошелёк', 'Add a wallet first'),
@@ -141,7 +162,10 @@ class _CompletePaymentSheetState extends ConsumerState<_CompletePaymentSheet> {
                   label: Text('${acc.name} • ${acc.balance.format()}'),
                   onSelected: (_) {
                     HapticFeedback.selectionClick();
-                    setState(() => _selectedAccountId = acc.id);
+                    setState(() {
+                      _selectedAccountId = acc.id;
+                      _accountManuallySelected = true;
+                    });
                   },
                 );
               }).toList(),

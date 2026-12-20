@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -19,6 +20,7 @@ import 'package:path_provider/path_provider.dart';
 Future<void> showAccountEditorSheet(
   BuildContext context, {
   Account? existing,
+  AccountPurpose initialPurpose = AccountPurpose.personal,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -26,14 +28,22 @@ Future<void> showAccountEditorSheet(
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (_) => AccountEditorSheet(existing: existing),
+    builder: (_) => AccountEditorSheet(
+      existing: existing,
+      initialPurpose: initialPurpose,
+    ),
   );
 }
 
 class AccountEditorSheet extends ConsumerStatefulWidget {
-  const AccountEditorSheet({this.existing, super.key});
+  const AccountEditorSheet({
+    this.existing,
+    this.initialPurpose = AccountPurpose.personal,
+    super.key,
+  });
 
   final Account? existing;
+  final AccountPurpose initialPurpose;
 
   @override
   ConsumerState<AccountEditorSheet> createState() => _AccountEditorSheetState();
@@ -53,6 +63,8 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
   late final TextEditingController _balanceCtrl;
   late Currency _currency;
   late AccountType _type;
+  late AccountPurpose _purpose;
+  bool _purposeTouched = false;
   late int _colorArgb;
   late bool _includeInTotal;
   String? _selectedSkinId;
@@ -71,6 +83,25 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
     _currency = acc?.currency ??
         (ref.read(baseCurrencyProvider).value ?? CurrencyCatalog.rub);
     _type = acc?.type ?? AccountType.card;
+    final purposes =
+        ref.read(accountPurposesProvider).value ?? const <String, AccountPurpose>{};
+    _purpose = acc == null
+        ? widget.initialPurpose
+        : (purposes[acc.id] ?? AccountPurpose.personal);
+    if (acc != null && !purposes.containsKey(acc.id)) {
+      unawaited(
+        ref.read(accountPurposesProvider.future).then(
+          (loadedPurposes) {
+            if (!mounted || _purposeTouched) return;
+            setState(() {
+              _purpose =
+                  loadedPurposes[acc.id] ?? AccountPurpose.personal;
+            });
+          },
+          onError: (Object _) {},
+        ),
+      );
+    }
     _colorArgb = acc?.colorArgb ?? AppIcons.paletteColors.first;
     _includeInTotal = acc?.includeInTotal ?? true;
     final skins = ref.read(accountSkinsProvider).value ?? const <String, String>{};
@@ -289,6 +320,33 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
               ),
               value: _includeInTotal,
               onChanged: (v) => setState(() => _includeInTotal = v),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              context.tr('Назначение счёта', 'Account purpose'),
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 7),
+            SegmentedButton<AccountPurpose>(
+              segments: [
+                ButtonSegment(
+                  value: AccountPurpose.personal,
+                  label: Text(context.tr('Личный', 'Personal')),
+                  icon: const Icon(Icons.person_outline_rounded, size: 17),
+                ),
+                ButtonSegment(
+                  value: AccountPurpose.business,
+                  label: Text(context.tr('Бизнес', 'Business')),
+                  icon: const Icon(Icons.business_center_outlined, size: 17),
+                ),
+              ],
+              selected: {_purpose},
+              onSelectionChanged: (selection) => setState(() {
+                _purposeTouched = true;
+                _purpose = selection.first;
+              }),
             ),
             const SizedBox(height: 10),
             Row(
@@ -517,6 +575,48 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
       return;
     }
 
+    var purposeToSave = _purpose;
+    if (_isEdit) {
+      final currentPurposes =
+          await ref.read(accountPurposesProvider.future);
+      if (!mounted) return;
+      final previousPurpose =
+          currentPurposes[widget.existing!.id] ?? AccountPurpose.personal;
+      if (!_purposeTouched) {
+        purposeToSave = previousPurpose;
+      }
+      if (purposeToSave != previousPurpose) {
+        final dialogTitle = context.tr(
+          'Изменить назначение счёта?',
+          'Change account purpose?',
+        );
+        final dialogMessage = context.tr(
+          'Все операции по этому счёту будут относиться к новому разделу. Личная и бизнес-аналитика, а также фильтр журнала операций изменятся. Сами операции и баланс не изменятся.',
+          'All transactions in this wallet will move to the new section. Personal/business analytics and the transaction ledger filter will change. The transactions and balance themselves will not change.',
+        );
+        final cancelLabel = context.tr('Отмена', 'Cancel');
+        final moveLabel = context.tr('Перенести историю', 'Move history');
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(dialogTitle),
+            content: Text(dialogMessage),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(cancelLabel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(moveLabel),
+              ),
+            ],
+          ),
+        );
+        if (!mounted || confirmed != true) return;
+      }
+    }
+
     final repo = ref.read(ledgerRepositoryProvider);
     final String savedAccountId;
     if (_isEdit) {
@@ -542,6 +642,7 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
       );
       savedAccountId = created.id;
     }
+    await repo.setAccountPurpose(savedAccountId, purposeToSave);
     await repo.setAccountSkin(savedAccountId, _selectedSkinId);
 
     if (mounted) Navigator.of(context).pop();

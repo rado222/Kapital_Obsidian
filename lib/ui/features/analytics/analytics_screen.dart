@@ -10,6 +10,7 @@ import 'package:kapital/core/money/money.dart';
 import 'package:kapital/domain/models/account.dart';
 import 'package:kapital/domain/models/category.dart';
 import 'package:kapital/domain/models/client_appointment.dart';
+import 'package:kapital/domain/models/financial_transaction.dart';
 import 'package:kapital/l10n/l10n_helpers.dart';
 import 'package:kapital/ui/core/currency_switcher_sheet.dart';
 import 'package:kapital/ui/core/tactile.dart';
@@ -20,6 +21,8 @@ import 'package:kapital/ui/features/analytics/widgets/budget_limits_card.dart';
 import 'package:kapital/ui/features/analytics/widgets/cashflow_charts_card.dart';
 import 'package:kapital/ui/features/analytics/widgets/category_breakdown_card.dart';
 import 'package:kapital/ui/features/analytics/widgets/client_income_card.dart';
+
+enum _AnalyticsPurposeFilter { all, personal, business }
 
 class AnalyticsScreen extends ConsumerStatefulWidget {
   const AnalyticsScreen({super.key});
@@ -33,14 +36,33 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   bool _showIncomeBreakdown = false;
   bool _clientPeriodAllTime = false;
   bool _showAllIncomeFeed = false;
+  _AnalyticsPurposeFilter _selectedPurposeFilter =
+      _AnalyticsPurposeFilter.all;
+
+  AccountPurpose? get _selectedPurpose => switch (_selectedPurposeFilter) {
+        _AnalyticsPurposeFilter.all => null,
+        _AnalyticsPurposeFilter.personal => AccountPurpose.personal,
+        _AnalyticsPurposeFilter.business => AccountPurpose.business,
+      };
 
   @override
   Widget build(BuildContext context) {
-    final summaryAsync = ref.watch(analyticsSummaryProvider);
+    final summaryAsync = _selectedPurpose == null
+        ? ref.watch(analyticsSummaryProvider)
+        : ref.watch(analyticsSummaryForPurposeProvider(_selectedPurpose!));
     final allTimeClients = ref.watch(allTimeClientIncomeProvider);
+    final selectedAllTimeClients = _selectedPurpose == null
+        ? allTimeClients
+        : ref.watch(allTimeClientIncomeForPurposeProvider(_selectedPurpose!));
     final periodScheduled = ref.watch(periodScheduledRevenueProvider);
     final allTimeScheduled = ref.watch(allTimeScheduledRevenueProvider);
     final prevTotals = ref.watch(previousMonthTotalsProvider);
+    final allTransactions =
+        ref.watch(allTransactionsForClientsProvider).value ??
+            const <FinancialTransaction>[];
+    final accountPurposes =
+        ref.watch(accountPurposesProvider).value ??
+            const <String, AccountPurpose>{};
     final allAccounts =
         ref.watch(allAccountsProvider).value ?? const <Account>[];
     final categories =
@@ -51,6 +73,35 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     final selectedMonth = ref.watch(selectedMonthProvider);
     final privacyHidden = ref.watch(privacyModeProvider);
     final monthLabel = DateFormat.yMMMM(context.dateLocale).format(selectedMonth);
+
+    var previousIncome = prevTotals.income;
+    var previousExpense = prevTotals.expense;
+    if (_selectedPurpose != null) {
+      final previousStart =
+          DateTime(selectedMonth.year, selectedMonth.month - 1, 1);
+      final currentStart =
+          DateTime(selectedMonth.year, selectedMonth.month, 1);
+      previousIncome = Money.zero(baseCurrency);
+      previousExpense = Money.zero(baseCurrency);
+      final rateTable = ref.watch(exchangeRateTableProvider);
+      for (final transaction in allTransactions) {
+        if (transaction.occurredAt.isBefore(previousStart) ||
+            !transaction.occurredAt.isBefore(currentStart)) {
+          continue;
+        }
+        if ((accountPurposes[transaction.accountId] ??
+                AccountPurpose.personal) !=
+            _selectedPurpose) {
+          continue;
+        }
+        if (transaction.kind == TransactionKind.income) {
+          previousIncome += rateTable.convert(transaction.amount, baseCurrency);
+        } else if (transaction.kind == TransactionKind.expense) {
+          previousExpense +=
+              rateTable.convert(transaction.amount, baseCurrency);
+        }
+      }
+    }
 
     final accountsMap = {for (final a in allAccounts) a.id: a};
     final categoriesMap = {for (final c in categories) c.id: c};
@@ -100,23 +151,25 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
               final activeTotal = _showIncomeBreakdown
                   ? summary.periodIncome
                   : summary.periodExpense;
-              final activeClientShares = _clientPeriodAllTime
-                  ? allTimeClients.clients
+              final useAllTimeClients = _clientPeriodAllTime;
+              final activeClientShares = useAllTimeClients
+                  ? selectedAllTimeClients.clients
                   : summary.incomeByClient;
-              final activeClientTotal = _clientPeriodAllTime
-                  ? allTimeClients.clientTotal
+              final activeClientTotal = useAllTimeClients
+                  ? selectedAllTimeClients.clientTotal
                   : summary.clientIncomeTotal;
-              final activeOtherIncome = _clientPeriodAllTime
-                  ? allTimeClients.otherTotal
+              final activeOtherIncome = useAllTimeClients
+                  ? selectedAllTimeClients.otherTotal
                   : summary.otherIncomeTotal;
-              final activeTotalIncome = _clientPeriodAllTime
-                  ? allTimeClients.totalIncome
+              final activeTotalIncome = useAllTimeClients
+                  ? selectedAllTimeClients.totalIncome
                   : summary.periodIncome;
-              final activeIncomeTxs = _clientPeriodAllTime
-                  ? allTimeClients.incomeTransactions
+              final activeIncomeTxs = useAllTimeClients
+                  ? selectedAllTimeClients.incomeTransactions
                   : summary.periodIncomeTransactions;
-              final activeScheduled =
-                  _clientPeriodAllTime ? allTimeScheduled : periodScheduled;
+              final activeScheduled = useAllTimeClients
+                  ? allTimeScheduled
+                  : periodScheduled;
               final nonClientIncomeTxs = activeIncomeTxs
                   .where((tx) => tx.clientId == null || tx.clientId!.isEmpty)
                   .toList();
@@ -137,11 +190,36 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                 physics: AppTheme.scrollPhysics,
                 padding: const EdgeInsets.fromLTRB(14, 6, 14, 112),
                 children: [
+                  SegmentedButton<_AnalyticsPurposeFilter>(
+                    segments: [
+                      ButtonSegment(
+                        value: _AnalyticsPurposeFilter.all,
+                        label: Text(context.tr('Все', 'All')),
+                      ),
+                      ButtonSegment(
+                        value: _AnalyticsPurposeFilter.personal,
+                        label: Text(context.tr('Личное', 'Personal')),
+                        icon: const Icon(Icons.person_outline_rounded, size: 16),
+                      ),
+                      ButtonSegment(
+                        value: _AnalyticsPurposeFilter.business,
+                        label: Text(context.tr('Бизнес', 'Business')),
+                        icon: const Icon(Icons.business_center_outlined, size: 16),
+                      ),
+                    ],
+                    selected: {_selectedPurposeFilter},
+                    onSelectionChanged: (selection) => setState(() {
+                      _selectedPurposeFilter = selection.first;
+                      _clientPeriodAllTime = false;
+                      _selectedSlice = -1;
+                    }),
+                  ),
+                  const SizedBox(height: 10),
                   AnalyticsKpiCard(
                     monthLabel: monthLabel,
                     summary: summary,
-                    prevIncome: prevTotals.income,
-                    prevExpense: prevTotals.expense,
+                    prevIncome: previousIncome,
+                    prevExpense: previousExpense,
                     privacyHidden: privacyHidden,
                     onPrevMonth: () {
                       HapticFeedback.selectionClick();
@@ -159,40 +237,57 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                     },
                   ),
                   const SizedBox(height: 12),
-                  ClientIncomeCard(
-                    baseCurrency: baseCurrency,
-                    allTimeMode: _clientPeriodAllTime,
-                    clientShares: activeClientShares,
-                    clientTotal: activeClientTotal,
-                    otherIncome: activeOtherIncome,
-                    totalIncome: activeTotalIncome,
-                    nonClientIncomeTxs: nonClientIncomeTxs,
-                    expectedScheduledTotal: activeScheduled.expectedTotal,
-                    expectedScheduledCount: activeScheduled.count,
-                    privacyHidden: privacyHidden,
-                    onToggleAllTime: (v) =>
-                        setState(() => _clientPeriodAllTime = v),
-                    onTapClient: (share) => showClientPaymentsSheet(
-                      context,
-                      ref,
-                      share: share,
+                  if (_selectedPurpose != AccountPurpose.personal) ...[
+                    ClientIncomeCard(
+                      baseCurrency: baseCurrency,
                       allTimeMode: _clientPeriodAllTime,
-                      accountsMap: accountsMap,
-                      baseCurrency: baseCurrency,
-                    ),
-                    onTapOtherIncome: () => showTransactionsDrilldownSheet(
-                      context,
-                      title: context.tr(
-                        'Прочие доходы (без клиента)',
-                        'Other Income (no client)',
+                      clientShares: activeClientShares,
+                      clientTotal: activeClientTotal,
+                      otherIncome: activeOtherIncome,
+                      totalIncome: activeTotalIncome,
+                      nonClientIncomeTxs: nonClientIncomeTxs,
+                      expectedScheduledTotal: activeScheduled.expectedTotal,
+                      expectedScheduledCount: activeScheduled.count,
+                      privacyHidden: privacyHidden,
+                      onToggleAllTime: (v) =>
+                          setState(() => _clientPeriodAllTime = v),
+                      onTapClient: (share) {
+                        if (_selectedPurpose != null) {
+                          showTransactionsDrilldownSheet(
+                            context,
+                            title: share.client.name,
+                            total: share.amountInBase,
+                            transactions: share.transactions,
+                            accountsMap: accountsMap,
+                            categoriesMap: categoriesMap,
+                            baseCurrency: baseCurrency,
+                          );
+                        } else {
+                          showClientPaymentsSheet(
+                            context,
+                            ref,
+                            share: share,
+                            allTimeMode: _clientPeriodAllTime,
+                            accountsMap: accountsMap,
+                            baseCurrency: baseCurrency,
+                          );
+                        }
+                      },
+                      onTapOtherIncome: () =>
+                          showTransactionsDrilldownSheet(
+                        context,
+                        title: context.tr(
+                          'Прочие доходы (без клиента)',
+                          'Other Income (no client)',
+                        ),
+                        total: activeOtherIncome,
+                        transactions: nonClientIncomeTxs,
+                        accountsMap: accountsMap,
+                        categoriesMap: categoriesMap,
+                        baseCurrency: baseCurrency,
                       ),
-                      total: activeOtherIncome,
-                      transactions: nonClientIncomeTxs,
-                      accountsMap: accountsMap,
-                      categoriesMap: categoriesMap,
-                      baseCurrency: baseCurrency,
                     ),
-                  ),
+                  ],
                   if (activeIncomeTxs.isNotEmpty) ...[
                     const SizedBox(height: 14),
                     IncomeSourceLedgerCard(
@@ -247,16 +342,18 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 12),
-                  BudgetLimitsCard(
-                    budgetStatuses: summary.budgetStatuses,
-                    projectedMonthExpense: projectedMonthExpense,
-                    privacyHidden: privacyHidden,
-                    onManageBudgets: () {
-                      HapticFeedback.selectionClick();
-                      context.push('/analytics/budgets');
-                    },
-                  ),
+                  if (_selectedPurpose == null) ...[
+                    const SizedBox(height: 12),
+                    BudgetLimitsCard(
+                      budgetStatuses: summary.budgetStatuses,
+                      projectedMonthExpense: projectedMonthExpense,
+                      privacyHidden: privacyHidden,
+                      onManageBudgets: () {
+                        HapticFeedback.selectionClick();
+                        context.push('/analytics/budgets');
+                      },
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   CashflowChartsSection(
                     dailyCashflow: summary.dailyCashflow,

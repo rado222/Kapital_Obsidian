@@ -7,6 +7,7 @@ import 'package:kapital/app/di/providers.dart';
 import 'package:kapital/app/theme/app_theme.dart';
 import 'package:kapital/core/money/currency.dart';
 import 'package:kapital/core/money/money.dart';
+import 'package:kapital/core/utils/id_generator.dart';
 import 'package:kapital/domain/models/account.dart';
 import 'package:kapital/domain/models/client_appointment.dart';
 import 'package:kapital/l10n/l10n_helpers.dart';
@@ -71,6 +72,11 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
           ),
         ),
         actions: [
+          IconButton(
+            tooltip: context.tr('Прайс услуг', 'Service price list'),
+            onPressed: () => context.push('/services'),
+            icon: const Icon(Icons.design_services_outlined),
+          ),
           SettingsActionButton(onTap: () => context.push('/settings')),
           CompactCurrencyChip(
             currency: baseCurrency,
@@ -684,6 +690,416 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
           },
         );
       },
+    );
+  }
+}
+
+
+/// Service price list used when creating client appointments.
+class ServiceCatalogScreen extends ConsumerWidget {
+  const ServiceCatalogScreen({super.key});
+
+  Future<void> _editService(
+    BuildContext context,
+    WidgetRef ref, {
+    ServiceOffering? existing,
+  }) async {
+    final service = await showDialog<ServiceOffering>(
+      context: context,
+      builder: (_) => _ServiceEditorDialog(existing: existing),
+    );
+    if (service == null || !context.mounted) return;
+
+    await ref.read(ledgerRepositoryProvider).upsertService(service);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.tr('Услуга сохранена', 'Service saved')),
+        ),
+      );
+    }
+  }
+
+  Future<void> _deleteService(
+    BuildContext context,
+    WidgetRef ref,
+    ServiceOffering service,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text(
+          dialogCtx.tr('Удалить услугу?', 'Delete service?'),
+        ),
+        content: Text(
+          dialogCtx.tr(
+            '«${service.name}» исчезнет из прайса. Уже созданные записи и история оплат сохранятся.',
+            '“${service.name}” will be removed from the price list. Existing appointments and payment history will remain.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: Text(dialogCtx.tr('Отмена', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: Text(dialogCtx.tr('Удалить', 'Delete')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    await ref.read(ledgerRepositoryProvider).deleteService(service.id);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final servicesAsync = ref.watch(servicesProvider);
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(context.tr('Прайс услуг', 'Service price list')),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _editService(context, ref),
+        icon: const Icon(Icons.add_rounded),
+        label: Text(context.tr('Добавить услугу', 'Add service')),
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 880),
+          child: servicesAsync.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (error, _) => Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  context.tr(
+                    'Не удалось загрузить список услуг: $error',
+                    'Could not load services: $error',
+                  ),
+                ),
+              ),
+            ),
+            data: (services) {
+              if (services.isEmpty) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(28),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.design_services_outlined,
+                          size: 44,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          context.tr(
+                            'Добавьте услуги и их цены',
+                            'Add your services and prices',
+                          ),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          context.tr(
+                            'При записи клиента можно будет выбрать услугу из прайса. Название, цена и длительность подставятся автоматически.',
+                            'When booking a client, select a service from the price list. Its name, price, and duration will be filled in automatically.',
+                          ),
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }
+
+              return ListView.separated(
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 104),
+                itemCount: services.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (context, index) {
+                  final service = services[index];
+                  return Card(
+                    child: ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor:
+                            theme.colorScheme.primaryContainer,
+                        child: Icon(
+                          Icons.design_services_outlined,
+                          color: theme.colorScheme.onPrimaryContainer,
+                        ),
+                      ),
+                      title: Text(
+                        service.name,
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      subtitle: Text(
+                        [
+                          '${service.durationMinutes} ${context.tr('мин.', 'min.')}',
+                          if (service.description != null &&
+                              service.description!.isNotEmpty)
+                            service.description!,
+                        ].join(' • '),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            service.price.format(omitZeroDecimals: true),
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w900,
+                              fontFeatures: AppTheme.tabularFigures,
+                            ),
+                          ),
+                          PopupMenuButton<String>(
+                            tooltip: context.tr('Действия', 'Actions'),
+                            onSelected: (action) {
+                              if (action == 'edit') {
+                                _editService(
+                                  context,
+                                  ref,
+                                  existing: service,
+                                );
+                              } else if (action == 'delete') {
+                                _deleteService(context, ref, service);
+                              }
+                            },
+                            itemBuilder: (context) => [
+                              PopupMenuItem(
+                                value: 'edit',
+                                child: Text(context.tr('Изменить', 'Edit')),
+                              ),
+                              PopupMenuItem(
+                                value: 'delete',
+                                child: Text(context.tr('Удалить', 'Delete')),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      onTap: () => _editService(
+                        context,
+                        ref,
+                        existing: service,
+                      ),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ServiceEditorDialog extends StatefulWidget {
+  const _ServiceEditorDialog({this.existing});
+
+  final ServiceOffering? existing;
+
+  @override
+  State<_ServiceEditorDialog> createState() => _ServiceEditorDialogState();
+}
+
+class _ServiceEditorDialogState extends State<_ServiceEditorDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _nameController;
+  late final TextEditingController _descriptionController;
+  late final TextEditingController _priceController;
+  late final TextEditingController _durationController;
+  late Currency _currency;
+
+  @override
+  void initState() {
+    super.initState();
+    final service = widget.existing;
+    _currency = service?.currency ?? CurrencyCatalog.rub;
+    _nameController = TextEditingController(text: service?.name ?? '');
+    _descriptionController =
+        TextEditingController(text: service?.description ?? '');
+    _priceController = TextEditingController(
+      text: service == null
+          ? ''
+          : Money(
+              minorUnits: service.priceMinor,
+              currency: service.currency,
+            ).toPlainInputString(),
+    );
+    _durationController = TextEditingController(
+      text: (service?.durationMinutes ?? 60).toString(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _descriptionController.dispose();
+    _priceController.dispose();
+    _durationController.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    if (!_formKey.currentState!.validate()) return;
+    final price = Money.tryParse(_priceController.text.trim(), _currency);
+    final duration = int.tryParse(_durationController.text.trim());
+    if (price == null || price.minorUnits < 0 || duration == null) return;
+
+    final existing = widget.existing;
+    Navigator.of(context).pop(
+      ServiceOffering(
+        id: existing?.id ?? IdGenerator.newId(),
+        name: _nameController.text.trim(),
+        description: _descriptionController.text.trim().isEmpty
+            ? null
+            : _descriptionController.text.trim(),
+        priceMinor: price.minorUnits,
+        currency: _currency,
+        durationMinutes: duration,
+        isActive: true,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(
+        widget.existing == null
+            ? context.tr('Новая услуга', 'New service')
+            : context.tr('Изменить услугу', 'Edit service'),
+      ),
+      content: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: _nameController,
+                autofocus: true,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(
+                  labelText: context.tr('Название услуги', 'Service name'),
+                ),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? context.tr('Введите название', 'Enter a service name')
+                    : null,
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _descriptionController,
+                maxLines: 2,
+                decoration: InputDecoration(
+                  labelText: context.tr(
+                    'Описание (необязательно)',
+                    'Description (optional)',
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _priceController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: context.tr('Цена', 'Price'),
+                      ),
+                      validator: (value) {
+                        final parsed = Money.tryParse(
+                          value?.trim() ?? '',
+                          _currency,
+                        );
+                        if (parsed == null || parsed.minorUnits < 0) {
+                          return context.tr(
+                            'Проверьте цену',
+                            'Enter a valid price',
+                          );
+                        }
+                        return null;
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 112,
+                    child: DropdownButtonFormField<Currency>(
+                      initialValue: _currency,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: context.tr('Валюта', 'Currency'),
+                      ),
+                      items: CurrencyCatalog.supported
+                          .map(
+                            (currency) => DropdownMenuItem(
+                              value: currency,
+                              child: Text(currency.code),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (currency) {
+                        if (currency != null) {
+                          setState(() => _currency = currency);
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _durationController,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: context.tr(
+                    'Длительность (минуты)',
+                    'Duration (minutes)',
+                  ),
+                ),
+                validator: (value) {
+                  final duration = int.tryParse(value?.trim() ?? '');
+                  if (duration == null || duration < 5 || duration > 1440) {
+                    return context.tr(
+                      'От 5 до 1440 минут',
+                      'Enter 5 to 1440 minutes',
+                    );
+                  }
+                  return null;
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(context.tr('Отмена', 'Cancel')),
+        ),
+        FilledButton(
+          onPressed: _save,
+          child: Text(context.tr('Сохранить', 'Save')),
+        ),
+      ],
     );
   }
 }
