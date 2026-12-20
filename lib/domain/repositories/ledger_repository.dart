@@ -27,6 +27,7 @@ abstract interface class LedgerRepository {
     String? clientId,
   });
   Stream<List<ServiceOffering>> watchServices();
+  Stream<Map<String, AccountPurpose>> watchAccountPurposes();
   Stream<List<DailyTask>> watchDailyTasks({
     DateTime? from,
     DateTime? toExclusive,
@@ -63,6 +64,7 @@ abstract interface class LedgerRepository {
   });
 
   Future<void> setAccountArchived(String accountId, {required bool archived});
+  Future<void> setAccountPurpose(String accountId, AccountPurpose purpose);
 
   Future<Category> createCategory({
     required String name,
