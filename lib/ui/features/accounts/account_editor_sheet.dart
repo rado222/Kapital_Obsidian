@@ -53,6 +53,7 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
   late final TextEditingController _balanceCtrl;
   late Currency _currency;
   late AccountType _type;
+  late AccountPurpose _purpose;
   late int _colorArgb;
   late bool _includeInTotal;
   String? _selectedSkinId;
@@ -71,6 +72,11 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
     _currency = acc?.currency ??
         (ref.read(baseCurrencyProvider).value ?? CurrencyCatalog.rub);
     _type = acc?.type ?? AccountType.card;
+    final purposes =
+        ref.read(accountPurposesProvider).value ?? const <String, AccountPurpose>{};
+    _purpose = acc == null
+        ? AccountPurpose.personal
+        : (purposes[acc.id] ?? AccountPurpose.personal);
     _colorArgb = acc?.colorArgb ?? AppIcons.paletteColors.first;
     _includeInTotal = acc?.includeInTotal ?? true;
     final skins = ref.read(accountSkinsProvider).value ?? const <String, String>{};
@@ -289,6 +295,31 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
               ),
               value: _includeInTotal,
               onChanged: (v) => setState(() => _includeInTotal = v),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              context.tr('Назначение счёта', 'Account purpose'),
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 7),
+            SegmentedButton<AccountPurpose>(
+              segments: [
+                ButtonSegment(
+                  value: AccountPurpose.personal,
+                  label: Text(context.tr('Личный', 'Personal')),
+                  icon: const Icon(Icons.person_outline_rounded, size: 17),
+                ),
+                ButtonSegment(
+                  value: AccountPurpose.business,
+                  label: Text(context.tr('Бизнес', 'Business')),
+                  icon: const Icon(Icons.business_center_outlined, size: 17),
+                ),
+              ],
+              selected: {_purpose},
+              onSelectionChanged: (selection) =>
+                  setState(() => _purpose = selection.first),
             ),
             const SizedBox(height: 10),
             Row(
@@ -542,6 +573,7 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
       );
       savedAccountId = created.id;
     }
+    await repo.setAccountPurpose(savedAccountId, _purpose);
     await repo.setAccountSkin(savedAccountId, _selectedSkinId);
 
     if (mounted) Navigator.of(context).pop();
