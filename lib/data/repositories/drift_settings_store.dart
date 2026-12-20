@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:kapital/core/money/currency.dart';
 import 'package:kapital/core/money/exchange_rate.dart';
 import 'package:kapital/data/local/app_database.dart';
+import 'package:kapital/domain/models/client_appointment.dart';
 import 'package:kapital/domain/models/work_schedule.dart';
 
 /// Handles settings, exchange rates, sync count, JSON export, and full data reset.
@@ -104,6 +105,69 @@ class DriftSettingsStore {
     return query.watchSingleOrNull().map(
           (row) => WorkScheduleConfig.fromJsonString(row?.value),
         );
+  }
+
+  Stream<List<ServiceOffering>> watchServices() {
+    final query = _db.select(_db.appSettingsTable)
+      ..where((t) => t.key.equals('service_catalog'));
+
+    return query.watchSingleOrNull().map(
+          (row) => _decodeServiceCatalog(row?.value),
+        );
+  }
+
+  Future<void> upsertService(ServiceOffering service) async {
+    await _db.transaction(() async {
+      final row = await (_db.select(_db.appSettingsTable)
+            ..where((t) => t.key.equals('service_catalog')))
+          .getSingleOrNull();
+      final services = _decodeServiceCatalog(row?.value)
+        ..removeWhere((item) => item.id == service.id)
+        ..add(service);
+      services.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      await _putSetting(
+        'service_catalog',
+        jsonEncode(services.map((item) => item.toJson()).toList()),
+      );
+    });
+  }
+
+  Future<void> deleteService(String serviceId) async {
+    await _db.transaction(() async {
+      final row = await (_db.select(_db.appSettingsTable)
+            ..where((t) => t.key.equals('service_catalog')))
+          .getSingleOrNull();
+      final services = _decodeServiceCatalog(row?.value)
+        ..removeWhere((item) => item.id == serviceId);
+      await _putSetting(
+        'service_catalog',
+        jsonEncode(services.map((item) => item.toJson()).toList()),
+      );
+    });
+  }
+
+  List<ServiceOffering> _decodeServiceCatalog(String? raw) {
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      final services = <ServiceOffering>[];
+      for (final item in decoded) {
+        if (item is! Map) continue;
+        try {
+          services.add(
+            ServiceOffering.fromJson(Map<String, dynamic>.from(item)),
+          );
+        } on FormatException {
+          // Ignore one invalid catalog entry without hiding valid services.
+        } on TypeError {
+          // Ignore incompatible legacy entries and keep the catalog readable.
+        }
+      }
+      return services;
+    } on FormatException {
+      return const [];
+    }
   }
 
   Stream<int> watchPendingSyncCount() {
