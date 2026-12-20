@@ -79,6 +79,10 @@ class DriftLedgerRepository implements LedgerRepository {
   Stream<List<ServiceOffering>> watchServices() => _settings.watchServices();
 
   @override
+  Stream<Map<String, AccountPurpose>> watchAccountPurposes() =>
+      _settings.watchAccountPurposes();
+
+  @override
   Stream<List<DailyTask>> watchDailyTasks({
     DateTime? from,
     DateTime? toExclusive,
@@ -161,6 +165,10 @@ class DriftLedgerRepository implements LedgerRepository {
   @override
   Future<void> setAccountArchived(String accountId, {required bool archived}) =>
       _accounts.setAccountArchived(accountId, archived: archived);
+
+  @override
+  Future<void> setAccountPurpose(String accountId, AccountPurpose purpose) =>
+      _settings.setAccountPurpose(accountId, purpose);
 
   @override
   Future<Category> createCategory({
