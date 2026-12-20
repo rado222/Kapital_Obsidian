@@ -499,7 +499,7 @@ final analyticsSummaryProvider = Provider<AsyncValue<AnalyticsSummary>>((ref) {
 final analyticsSummaryForPurposeProvider =
     Provider.family<AsyncValue<AnalyticsSummary>, AccountPurpose>((ref, purpose) {
   final baseCurrAsync = ref.watch(baseCurrencyProvider);
-  final accountsAsync = ref.watch(accountsProvider);
+  final accountsAsync = ref.watch(allAccountsProvider);
   final categoriesAsync = ref.watch(categoriesProvider);
   final periodTxAsync = ref.watch(periodTransactionsProvider);
   final purposesAsync = ref.watch(accountPurposesProvider);
