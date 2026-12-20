@@ -133,7 +133,20 @@ abstract final class CardSkinCatalog {
   ];
 
   static const String customFilePrefix = 'file:';
+  static const String customSkinsFolder = 'card_skins';
   static const String heroSkinKey = '__net_worth_hero__';
+
+  static String? _documentsDirPath;
+
+  /// Configures the app's current documents directory so portable relative skin
+  /// paths (`file:card_skins/...`) and legacy absolute paths resolve reliably
+  /// across iOS reinstalls and backups.
+  static void setDocumentsDirPath(String? path) {
+    final trimmed = path?.trim();
+    _documentsDirPath = (trimmed == null || trimmed.isEmpty)
+        ? null
+        : _stripTrailingSlashes(trimmed);
+  }
 
   static CardSkin? byId(String? id) {
     if (id == null || id.isEmpty || id.startsWith(customFilePrefix)) {
@@ -145,17 +158,88 @@ abstract final class CardSkinCatalog {
     return null;
   }
 
-  static String? customFilePath(String? rawValue) {
+  /// Resolves a persisted custom skin value into a usable local file path.
+  ///
+  /// Supports both portable relative values (`file:card_skins/hero_123.jpg`)
+  /// and legacy absolute paths (`file:/var/mobile/.../card_skins/hero_123.jpg`),
+  /// remapping legacy container paths into [documentsDirPath] when available.
+  static String? customFilePath(
+    String? rawValue, {
+    String? documentsDirPath,
+  }) {
     if (rawValue == null || !rawValue.startsWith(customFilePrefix)) {
       return null;
     }
-    final path = rawValue.substring(customFilePrefix.length).trim();
-    return path.isEmpty ? null : path;
+    final stored = rawValue.substring(customFilePrefix.length).trim();
+    if (stored.isEmpty) return null;
+
+    final docsDir = _normalizeBaseDir(documentsDirPath ?? _documentsDirPath);
+    final relativeInsideSkins = _extractRelativeSkinPath(stored);
+    if (relativeInsideSkins != null && docsDir != null) {
+      return '$docsDir/$relativeInsideSkins';
+    }
+    if (!_isAbsolutePath(stored) && docsDir != null) {
+      return '$docsDir/$stored';
+    }
+    return stored;
   }
 
-  static String encodeCustomFilePath(String filePath) =>
-      '$customFilePrefix$filePath';
+  /// Encodes a custom skin file path for storage in settings and JSON backups.
+  ///
+  /// Paths inside `card_skins/` are stored portably as
+  /// `file:card_skins/<filename>` so backups and iOS container updates never
+  /// break custom artwork.
+  static String encodeCustomFilePath(String filePath) {
+    final trimmed = filePath.trim();
+    final relativeInsideSkins = _extractRelativeSkinPath(trimmed);
+    if (relativeInsideSkins != null) {
+      return '$customFilePrefix$relativeInsideSkins';
+    }
+    return '$customFilePrefix$trimmed';
+  }
 
   static bool isGifPath(String? path) =>
       path != null && path.toLowerCase().endsWith('.gif');
+
+  static String? _normalizeBaseDir(String? path) {
+    final trimmed = path?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    return _stripTrailingSlashes(trimmed);
+  }
+
+  static String _stripTrailingSlashes(String value) {
+    var end = value.length;
+    while (end > 1 && (value[end - 1] == '/' || value[end - 1] == r'\')) {
+      end--;
+    }
+    return value.substring(0, end);
+  }
+
+  static bool _isAbsolutePath(String path) {
+    if (path.startsWith('/') || path.startsWith(r'\')) return true;
+    return path.length >= 3 &&
+        path[1] == ':' &&
+        (path[2] == '/' || path[2] == r'\');
+  }
+
+  static String? _extractRelativeSkinPath(String rawPath) {
+    final normalized = rawPath.replaceAll(r'\', '/');
+    const prefix = '$customSkinsFolder/';
+    if (normalized.startsWith(prefix)) {
+      final tail = normalized.substring(prefix.length);
+      if (tail.isNotEmpty && !tail.contains('..')) {
+        return '$customSkinsFolder/$tail';
+      }
+      return null;
+    }
+    const marker = '/$customSkinsFolder/';
+    final idx = normalized.lastIndexOf(marker);
+    if (idx != -1) {
+      final tail = normalized.substring(idx + marker.length);
+      if (tail.isNotEmpty && !tail.contains('..')) {
+        return '$customSkinsFolder/$tail';
+      }
+    }
+    return null;
+  }
 }

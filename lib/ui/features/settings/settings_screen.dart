@@ -1,17 +1,22 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:kapital/app/di/providers.dart';
 import 'package:kapital/app/theme/app_theme.dart';
+import 'package:kapital/core/config/app_build_info.dart';
 import 'package:kapital/core/money/currency.dart';
+import 'package:kapital/domain/models/backup_preview.dart';
 import 'package:kapital/l10n/l10n_helpers.dart';
 import 'package:kapital/ui/core/apple_surfaces.dart';
 import 'package:kapital/ui/core/currency_switcher_sheet.dart';
 import 'package:kapital/ui/core/kapital_logo.dart';
+import 'package:share_plus/share_plus.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -25,6 +30,7 @@ class SettingsScreen extends ConsumerWidget {
     final privacyHidden = ref.watch(privacyModeProvider);
     final baseCurrency =
         ref.watch(baseCurrencyProvider).value ?? CurrencyCatalog.rub;
+    final preRestoreInfo = ref.watch(preRestoreBackupInfoProvider).value;
 
     return Scaffold(
       appBar: AppBar(
@@ -251,78 +257,26 @@ class SettingsScreen extends ConsumerWidget {
                       radius: 9,
                       color: theme.colorScheme.primary,
                       child: Icon(
-                        Icons.data_object_rounded,
+                        Icons.ios_share_rounded,
                         size: 17,
                         color: theme.colorScheme.primary,
                       ),
                     ),
                     title: Text(
                       context.tr(
-                        'Экспорт слепка базы (JSON)',
-                        'Export database snapshot (JSON)',
+                        'Экспорт в файл (.json)',
+                        'Export backup file (.json)',
                       ),
                     ),
                     subtitle: Text(
                       context.tr(
-                        'Полная копия счетов, операций, клиентов, записей и заметок',
-                        'Full backup of wallets, entries, clients, bookings, and notes',
+                        'Сохранить в Файлы, AirDrop или Telegram без буфера обмена',
+                        'Share to Files, AirDrop, or Telegram without clipboard exposure',
                       ),
                     ),
                     trailing: FilledButton.tonal(
-                      onPressed: () async {
-                        final confirmed = await showDialog<bool>(
-                          context: context,
-                          builder: (dialogCtx) => AlertDialog(
-                            icon: const Icon(Icons.warning_amber_rounded),
-                            title: Text(
-                              dialogCtx.tr(
-                                'Резервная копия содержит личные данные',
-                                'Backup contains sensitive data',
-                              ),
-                            ),
-                            content: Text(
-                              dialogCtx.tr(
-                                'В копию попадут балансы, операции, контакты клиентов и заметки. Буфер обмена может быть доступен другим приложениям или синхронизироваться между устройствами. Продолжить?',
-                                'The backup includes balances, transactions, client contacts, and notes. Clipboard contents may be accessible to other apps or synced across devices. Continue?',
-                              ),
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () =>
-                                    Navigator.of(dialogCtx).pop(false),
-                                child: Text(
-                                  dialogCtx.tr('Отмена', 'Cancel'),
-                                ),
-                              ),
-                              FilledButton(
-                                onPressed: () =>
-                                    Navigator.of(dialogCtx).pop(true),
-                                child: Text(
-                                  dialogCtx.tr('Скопировать', 'Copy'),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                        if (confirmed != true || !context.mounted) return;
-                        final jsonStr = await ref
-                            .read(ledgerRepositoryProvider)
-                            .exportLedgerJson();
-                        await Clipboard.setData(ClipboardData(text: jsonStr));
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                context.tr(
-                                  'Полный JSON-слепок базы скопирован в буфер обмена',
-                                  'Full JSON database backup copied to clipboard',
-                                ),
-                              ),
-                            ),
-                          );
-                        }
-                      },
-                      child: Text(context.tr('Скопировать', 'Copy')),
+                      onPressed: () => _exportBackupFile(context, ref),
+                      child: Text(context.tr('Файл', 'Export')),
                     ),
                   ),
                   ListTile(
@@ -331,27 +285,94 @@ class SettingsScreen extends ConsumerWidget {
                       radius: 9,
                       color: Color(0xFF0284C7),
                       child: Icon(
-                        Icons.restore_rounded,
+                        Icons.folder_open_rounded,
                         size: 17,
                         color: Color(0xFF0284C7),
                       ),
                     ),
                     title: Text(
                       context.tr(
-                        'Восстановить из слепка (JSON)',
-                        'Restore from snapshot (JSON)',
+                        'Импорт из файла (.json)',
+                        'Import backup file (.json)',
                       ),
                     ),
                     subtitle: Text(
                       context.tr(
-                        'Импортировать резервную копию из буфера обмена',
-                        'Import a backup snapshot from the clipboard',
+                        'С предпросмотром и автосохранением текущей базы',
+                        'With validation preview and automatic pre-restore snapshot',
                       ),
                     ),
                     trailing: FilledButton.tonal(
-                      onPressed: () =>
-                          _showImportFromClipboardDialog(context, ref),
-                      child: Text(context.tr('Импорт', 'Import')),
+                      onPressed: () => _importBackupFromFile(context, ref),
+                      child: Text(context.tr('Выбрать', 'Choose')),
+                    ),
+                  ),
+                  if (preRestoreInfo != null)
+                    ListTile(
+                      leading: const SquircleBadge(
+                        size: 32,
+                        radius: 9,
+                        color: Color(0xFFD97706),
+                        child: Icon(
+                          Icons.history_rounded,
+                          size: 17,
+                          color: Color(0xFFD97706),
+                        ),
+                      ),
+                      title: Text(
+                        context.tr(
+                          'Откатить к авто-копии до импорта',
+                          'Rollback to pre-restore snapshot',
+                        ),
+                      ),
+                      subtitle: Text(
+                        context.tr(
+                          'Сохранено ${DateFormat('dd.MM HH:mm', context.dateLocale).format(preRestoreInfo.savedAt.toLocal())}',
+                          'Saved ${DateFormat('dd MMM HH:mm', context.dateLocale).format(preRestoreInfo.savedAt.toLocal())}',
+                        ),
+                      ),
+                      trailing: OutlinedButton(
+                        onPressed: () =>
+                            _restorePreRestoreBackup(context, ref),
+                        child: Text(context.tr('Откатить', 'Rollback')),
+                      ),
+                    ),
+                  ListTile(
+                    leading: const SquircleBadge(
+                      size: 32,
+                      radius: 9,
+                      color: Color(0xFF64748B),
+                      child: Icon(
+                        Icons.content_paste_rounded,
+                        size: 17,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
+                    title: Text(
+                      context.tr(
+                        'Буфер обмена (JSON)',
+                        'Clipboard snapshot (JSON)',
+                      ),
+                    ),
+                    subtitle: Text(
+                      context.tr(
+                        'Резервный способ: скопировать или вставить текст',
+                        'Fallback option: copy or paste raw JSON text',
+                      ),
+                    ),
+                    trailing: Wrap(
+                      spacing: 6,
+                      children: [
+                        TextButton(
+                          onPressed: () => _copyBackupToClipboard(context, ref),
+                          child: Text(context.tr('Копия', 'Copy')),
+                        ),
+                        TextButton(
+                          onPressed: () =>
+                              _showImportFromClipboardDialog(context, ref),
+                          child: Text(context.tr('Вставить', 'Paste')),
+                        ),
+                      ],
                     ),
                   ),
                   ListTile(
@@ -402,6 +423,16 @@ class SettingsScreen extends ConsumerWidget {
                         letterSpacing: 0.2,
                       ),
                     ),
+                    const SizedBox(height: 2),
+                    Text(
+                      AppBuildInfo.displayVersion,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.primary,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const SizedBox(height: 2),
                     Text(
                       context.tr(
                         'Локальное хранение • 15 скинов + PNG/GIF',
@@ -479,6 +510,172 @@ Future<void> showResetAllDataDialog(
   }
 }
 
+Future<void> _exportBackupFile(
+  BuildContext context,
+  WidgetRef ref,
+) async {
+  try {
+    final renderBox = context.findRenderObject() as RenderBox?;
+    final origin = renderBox != null
+        ? renderBox.localToGlobal(Offset.zero) & renderBox.size
+        : null;
+    final jsonStr =
+        await ref.read(ledgerRepositoryProvider).exportLedgerJson();
+    final file =
+        await ref.read(backupFileServiceProvider).writeExportFile(jsonStr);
+    unawaited(HapticFeedback.lightImpact());
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(file.path, mimeType: 'application/json')],
+        subject: 'Kapital Backup',
+        sharePositionOrigin: origin,
+      ),
+    );
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.tr(
+              'Не удалось подготовить файл резервной копии',
+              'Could not export backup file',
+            ),
+          ),
+        ),
+      );
+    }
+  }
+}
+
+Future<void> _importBackupFromFile(
+  BuildContext context,
+  WidgetRef ref,
+) async {
+  try {
+    final picked = await FilePicker.pickFile(
+      dialogTitle: context.tr(
+        'Выберите файл резервной копии Kapital (.json)',
+        'Select Kapital backup file (.json)',
+      ),
+      type: FileType.custom,
+      allowedExtensions: const ['json', 'txt'],
+    );
+    if (picked == null || !context.mounted) return;
+    final bytes = await picked.readAsBytes();
+    if (!context.mounted) return;
+    if (bytes.length > 25 * 1024 * 1024) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.tr(
+              'Резервная копия слишком большая для импорта (максимум 25 МБ)',
+              'Backup is too large to import (25 MB maximum)',
+            ),
+          ),
+        ),
+      );
+      return;
+    }
+    final raw = utf8.decode(bytes).trim();
+    await _confirmAndImportJson(
+      context,
+      ref,
+      rawJson: raw,
+      sourceLabel: picked.name,
+    );
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.tr(
+              'Не удалось прочитать выбранный файл',
+              'Failed to read the selected file',
+            ),
+          ),
+        ),
+      );
+    }
+  }
+}
+
+Future<void> _restorePreRestoreBackup(
+  BuildContext context,
+  WidgetRef ref,
+) async {
+  final raw = await ref.read(backupFileServiceProvider).readPreRestoreBackup();
+  if (!context.mounted) return;
+  if (raw == null || raw.trim().isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          context.tr(
+            'Авто-копия до импорта не найдена',
+            'Pre-restore backup snapshot was not found',
+          ),
+        ),
+      ),
+    );
+    return;
+  }
+  await _confirmAndImportJson(
+    context,
+    ref,
+    rawJson: raw.trim(),
+    sourceLabel: context.tr('авто-копия до импорта', 'pre-restore snapshot'),
+    savePreRestoreCopy: false,
+  );
+}
+
+Future<void> _copyBackupToClipboard(
+  BuildContext context,
+  WidgetRef ref,
+) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogCtx) => AlertDialog(
+      icon: const Icon(Icons.warning_amber_rounded),
+      title: Text(
+        dialogCtx.tr(
+          'Резервная копия содержит личные данные',
+          'Backup contains sensitive data',
+        ),
+      ),
+      content: Text(
+        dialogCtx.tr(
+          'В копию попадут балансы, операции, контакты клиентов и заметки. Буфер обмена может быть доступен другим приложениям или синхронизироваться между устройствами. Рекомендуем «Экспорт в файл». Продолжить?',
+          'The backup includes balances, transactions, client contacts, and notes. Clipboard contents may be accessible to other apps or synced across devices. File export is recommended. Continue?',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogCtx).pop(false),
+          child: Text(dialogCtx.tr('Отмена', 'Cancel')),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(dialogCtx).pop(true),
+          child: Text(dialogCtx.tr('Скопировать', 'Copy')),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return;
+  final jsonStr = await ref.read(ledgerRepositoryProvider).exportLedgerJson();
+  await Clipboard.setData(ClipboardData(text: jsonStr));
+  if (context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          context.tr(
+            'Полный JSON-слепок базы скопирован в буфер обмена',
+            'Full JSON database backup copied to clipboard',
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 Future<void> _showImportFromClipboardDialog(
   BuildContext context,
   WidgetRef ref,
@@ -499,38 +696,59 @@ Future<void> _showImportFromClipboardDialog(
     );
     return;
   }
+  await _confirmAndImportJson(
+    context,
+    ref,
+    rawJson: raw,
+    sourceLabel: context.tr('буфер обмена', 'clipboard'),
+  );
+}
 
-  Map<String, dynamic>? parsed;
+Future<void> _confirmAndImportJson(
+  BuildContext context,
+  WidgetRef ref, {
+  required String rawJson,
+  required String sourceLabel,
+  bool savePreRestoreCopy = true,
+}) async {
+  final repo = ref.read(ledgerRepositoryProvider);
+  final BackupPreview preview;
   try {
-    final decoded = jsonDecode(raw);
-    if (decoded is Map<String, dynamic> &&
-        decoded['app'] == 'Kapital' &&
-        decoded['accounts'] is List<dynamic> &&
-        decoded['transactions'] is List<dynamic>) {
-      parsed = decoded;
-    }
-  } catch (_) {
-    parsed = null;
-  }
-
-  if (parsed == null) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          context.tr(
-            'В буфере обмена нет корректного JSON-слепка Kapital',
-            'Clipboard does not contain a valid Kapital JSON backup',
+    preview = repo.inspectLedgerJson(rawJson);
+  } on FormatException catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.tr(
+              'Некорректный бэкап: ${e.message}',
+              'Invalid backup: ${e.message}',
+            ),
           ),
         ),
-      ),
-    );
+      );
+    }
+    return;
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.tr(
+              'Нет корректного JSON-слепка Kapital',
+              'Not a valid Kapital JSON backup',
+            ),
+          ),
+        ),
+      );
+    }
     return;
   }
 
-  final accountsCount = (parsed['accounts'] as List<dynamic>).length;
-  final txCount = (parsed['transactions'] as List<dynamic>).length;
-  final clientsCount = (parsed['clients'] as List<dynamic>?)?.length ?? 0;
-  final notesCount = (parsed['quick_notes'] as List<dynamic>?)?.length ?? 0;
+  final exportedLabel = preview.exportedAt == null
+      ? null
+      : DateFormat('dd.MM.yyyy HH:mm', context.dateLocale)
+          .format(preview.exportedAt!.toLocal());
 
   final confirmed = await showDialog<bool>(
     context: context,
@@ -545,10 +763,85 @@ Future<void> _showImportFromClipboardDialog(
         title: Text(
           dialogCtx.tr('Восстановить данные из JSON?', 'Restore from JSON?'),
         ),
-        content: Text(
-          dialogCtx.tr(
-            'Текущие локальные данные будут заменены слепком из буфера: счетов — $accountsCount, операций — $txCount, клиентов — $clientsCount, заметок — $notesCount.',
-            'Current local data will be replaced with the clipboard backup: $accountsCount wallets, $txCount transactions, $clientsCount clients, $notesCount notes.',
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                dialogCtx.tr(
+                  'Источник: $sourceLabel',
+                  'Source: $sourceLabel',
+                ),
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              if (exportedLabel != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  dialogCtx.tr(
+                    'Дата слепка: $exportedLabel',
+                    'Snapshot date: $exportedLabel',
+                  ),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 10),
+              Text(
+                dialogCtx.tr(
+                  '• Счетов: ${preview.accountsCount}\n'
+                  '• Операций: ${preview.transactionsCount}\n'
+                  '• Клиентов: ${preview.clientsCount}\n'
+                  '• Записей календаря: ${preview.appointmentsCount}\n'
+                  '• Задач: ${preview.tasksCount}\n'
+                  '• Заметок: ${preview.notesCount}\n'
+                  '• Бюджетов: ${preview.budgetsCount}',
+                  '• Wallets: ${preview.accountsCount}\n'
+                  '• Transactions: ${preview.transactionsCount}\n'
+                  '• Clients: ${preview.clientsCount}\n'
+                  '• Appointments: ${preview.appointmentsCount}\n'
+                  '• Tasks: ${preview.tasksCount}\n'
+                  '• Notes: ${preview.notesCount}\n'
+                  '• Budgets: ${preview.budgetsCount}',
+                ),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              if (savePreRestoreCopy) ...[
+                const SizedBox(height: 10),
+                Text(
+                  dialogCtx.tr(
+                    'Перед заменой текущая база будет автоматически сохранена для быстрого отката.',
+                    'Your current database will be saved automatically before replacement for quick rollback.',
+                  ),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+              if (preview.warnings.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  dialogCtx.tr('Замечания проверки:', 'Validation notices:'),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: const Color(0xFFD97706),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                for (final warning in preview.warnings)
+                  Text(
+                    '• $warning',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: const Color(0xFFD97706),
+                    ),
+                  ),
+              ],
+            ],
           ),
         ),
         actions: [
@@ -569,7 +862,14 @@ Future<void> _showImportFromClipboardDialog(
 
   try {
     unawaited(HapticFeedback.mediumImpact());
-    await ref.read(ledgerRepositoryProvider).importLedgerJson(raw);
+    if (savePreRestoreCopy) {
+      final currentSnapshot = await repo.exportLedgerJson();
+      await ref
+          .read(backupFileServiceProvider)
+          .savePreRestoreSnapshot(currentSnapshot);
+    }
+    await repo.importLedgerJson(rawJson);
+    ref.invalidate(preRestoreBackupInfoProvider);
     ref.read(selectedMonthProvider.notifier).resetToCurrent();
     ref.read(selectedPlannerDateProvider.notifier).selectDay(DateTime.now());
     if (context.mounted) {

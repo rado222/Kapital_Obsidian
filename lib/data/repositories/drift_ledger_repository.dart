@@ -7,6 +7,7 @@ import 'package:kapital/data/repositories/drift_notes_store.dart';
 import 'package:kapital/data/repositories/drift_settings_store.dart';
 import 'package:kapital/data/repositories/drift_transaction_store.dart';
 import 'package:kapital/domain/models/account.dart';
+import 'package:kapital/domain/models/backup_preview.dart';
 import 'package:kapital/domain/models/budget.dart';
 import 'package:kapital/domain/models/category.dart';
 import 'package:kapital/domain/models/client_appointment.dart';
@@ -425,6 +426,13 @@ class DriftLedgerRepository implements LedgerRepository {
   Future<String> exportLedgerJson() => _settings.exportLedgerJson();
 
   @override
+  BackupPreview inspectLedgerJson(String jsonString) =>
+      _settings.inspectLedgerJson(jsonString);
+
+  @override
   Future<void> importLedgerJson(String jsonString) =>
       _settings.importLedgerJson(jsonString);
+
+  @override
+  Future<void> clearPendingSyncOutbox() => _settings.clearPendingSyncOutbox();
 }

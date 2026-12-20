@@ -1,6 +1,7 @@
 import 'package:kapital/core/money/currency.dart';
 import 'package:kapital/core/money/exchange_rate.dart';
 import 'package:kapital/domain/models/account.dart';
+import 'package:kapital/domain/models/backup_preview.dart';
 import 'package:kapital/domain/models/budget.dart';
 import 'package:kapital/domain/models/category.dart';
 import 'package:kapital/domain/models/client_appointment.dart';
@@ -195,5 +196,9 @@ abstract interface class LedgerRepository {
 
   Future<String> exportLedgerJson();
 
+  BackupPreview inspectLedgerJson(String jsonString);
+
   Future<void> importLedgerJson(String jsonString);
+
+  Future<void> clearPendingSyncOutbox();
 }
