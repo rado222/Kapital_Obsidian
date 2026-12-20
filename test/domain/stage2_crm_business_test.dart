@@ -263,7 +263,7 @@ void main() {
 
       final summary = analytics.execute(
         baseCurrency: CurrencyCatalog.rub,
-        rateTable: const ExchangeRateTable([]),
+        rateTable: ExchangeRateTable(const []),
         accounts: [personalAcc, businessAcc],
         categories: const [cat],
         periodTransactions: txs,
