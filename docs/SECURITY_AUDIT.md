@@ -58,7 +58,7 @@ The clipboard string is parsed as a whole. The audit branch now limits clipboard
 - Client payments default to a business wallet when one is configured.
 - Transfers are excluded from income/expense totals, including transfers between personal and business wallets. The overall net-worth view continues to include both types of accounts.
 
-These changes separate reporting by the account used for the transaction; they do not yet provide legal/tax accounting, invoices, VAT treatment, or business-specific budgets. Existing account purpose assignments should be reviewed after upgrading because unmapped historical accounts are treated as personal.
+These changes separate reporting by the account used for the transaction; they do not yet provide legal/tax accounting, invoices, VAT treatment, or business-specific budgets. Existing account purpose assignments should be reviewed after upgrading because unmapped historical accounts are treated as personal. Reports classify a transaction using the current purpose of its account, so changing an account from Personal to Business also moves that account's historical transactions into Business reports.
 
 ## Positive controls observed
 
