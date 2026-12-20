@@ -171,7 +171,9 @@ class DriftSettingsStore {
       final row = await (_db.select(_db.appSettingsTable)
             ..where((t) => t.key.equals('service_catalog')))
           .getSingleOrNull();
-      final services = _decodeServiceCatalog(row?.value)
+      final services = List<ServiceOffering>.of(
+        _decodeServiceCatalog(row?.value),
+      )
         ..removeWhere((item) => item.id == service.id)
         ..add(service);
       services.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
@@ -187,8 +189,9 @@ class DriftSettingsStore {
       final row = await (_db.select(_db.appSettingsTable)
             ..where((t) => t.key.equals('service_catalog')))
           .getSingleOrNull();
-      final services = _decodeServiceCatalog(row?.value)
-        ..removeWhere((item) => item.id == serviceId);
+      final services = List<ServiceOffering>.of(
+        _decodeServiceCatalog(row?.value),
+      )..removeWhere((item) => item.id == serviceId);
       await _putSetting(
         'service_catalog',
         jsonEncode(services.map((item) => item.toJson()).toList()),
