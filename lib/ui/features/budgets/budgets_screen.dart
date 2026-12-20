@@ -45,6 +45,33 @@ class BudgetsScreen extends ConsumerWidget {
               physics: AppTheme.scrollPhysics,
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 112),
               children: [
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.info_outline_rounded,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            context.tr(
+                              'Важно: сейчас бюджеты общие для всех счетов. Личные и бизнес-расходы учитываются вместе; отдельные бюджеты для бизнеса и личных финансов пока не поддерживаются.',
+                              'Note: budgets currently apply to all accounts together. Personal and business expenses are combined; separate budgets for business and personal finances are not supported yet.',
+                            ),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
                 FilledButton.tonalIcon(
                   onPressed: () => _showSetBudgetSheet(context, ref),
                   icon: const Icon(Icons.add_chart_rounded),
