@@ -618,4 +618,57 @@ void main() {
     );
     expect((await repo.watchAccounts().first).length, 1);
   });
+ 
+  test('service catalog survives backup restore and appointments keep price snapshots',
+      () async {
+    final service = ServiceOffering(
+      id: 'service_consult',
+      name: 'Консультация',
+      priceMinor: 350000,
+      currency: CurrencyCatalog.rub,
+      durationMinutes: 45,
+      description: 'Первичная встреча',
+    );
+    await repo.upsertService(service);
+    expect((await repo.watchServices().first).single.priceMinor, 350000);
+
+    final client = await repo.upsertClient(
+      name: 'Клиент для услуги',
+      colorArgb: 0xFF0F766E,
+    );
+    final appointment = await repo.scheduleAppointment(
+      clientId: client.id,
+      serviceTitle: service.name,
+      scheduledAt: DateTime.utc(2026, 12, 21, 12),
+      priceMinor: service.priceMinor,
+      currency: service.currency,
+      durationMinutes: service.durationMinutes,
+    );
+
+    await repo.upsertService(
+      ServiceOffering(
+        id: service.id,
+        name: service.name,
+        priceMinor: 500000,
+        currency: CurrencyCatalog.rub,
+        durationMinutes: 60,
+      ),
+    );
+
+    final appointmentSnapshot = (await repo.watchAppointments().first).single;
+    expect(appointmentSnapshot.priceMinor, 350000);
+    expect(appointmentSnapshot.durationMinutes, 45);
+
+    final backup = await repo.exportLedgerJson();
+    await repo.resetAllData();
+    expect(await repo.watchServices().first, isEmpty);
+    await repo.importLedgerJson(backup);
+
+    final restoredService = (await repo.watchServices().first).single;
+    expect(restoredService.priceMinor, 500000);
+    expect(restoredService.durationMinutes, 60);
+    final restoredAppointment = (await repo.watchAppointments().first).single;
+    expect(restoredAppointment.priceMinor, 350000);
+    expect(restoredAppointment.durationMinutes, 45);
+  });
 }
