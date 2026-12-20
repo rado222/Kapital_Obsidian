@@ -563,4 +563,59 @@ void main() {
     expect((await repo.watchQuickNotes().first).single.title, 'План');
     expect((await repo.watchAccountSkins().first)[rubAcc.id], 'naruto_kurama');
   });
+
+  test('rejects incomplete or malformed backups without replacing current data',
+      () async {
+    final account = await repo.createAccount(
+      name: 'Существующий счёт',
+      type: AccountType.card,
+      currency: CurrencyCatalog.rub,
+      initialBalanceMinor: 123450,
+      iconKey: 'card',
+      colorArgb: 0xFF1E3A8A,
+    );
+
+    final incomplete =
+        jsonDecode(await repo.exportLedgerJson()) as Map<String, dynamic>;
+    incomplete.remove('quick_notes');
+    await expectLater(
+      repo.importLedgerJson(jsonEncode(incomplete)),
+      throwsFormatException,
+    );
+
+    final malformed =
+        jsonDecode(await repo.exportLedgerJson()) as Map<String, dynamic>;
+    final accounts = malformed['accounts'] as List<dynamic>;
+    (accounts.single as Map<String, dynamic>)['cached_balance_minor'] =
+        'not-an-integer';
+    await expectLater(
+      repo.importLedgerJson(jsonEncode(malformed)),
+      throwsFormatException,
+    );
+
+    final remaining = await repo.watchAccounts().first;
+    expect(remaining.length, 1);
+    expect(remaining.single.id, account.id);
+    expect(remaining.single.cachedBalanceMinor, 123450);
+  });
+
+  test('rejects backups with duplicate account identifiers', () async {
+    await repo.createAccount(
+      name: 'Счёт',
+      type: AccountType.card,
+      currency: CurrencyCatalog.rub,
+      initialBalanceMinor: 1000,
+      iconKey: 'card',
+      colorArgb: 0xFF1E3A8A,
+    );
+    final backup =
+        jsonDecode(await repo.exportLedgerJson()) as Map<String, dynamic>;
+    final accounts = backup['accounts'] as List<dynamic>;
+    accounts.add(Map<String, dynamic>.from(accounts.single as Map));
+    await expectLater(
+      repo.importLedgerJson(jsonEncode(backup)),
+      throwsFormatException,
+    );
+    expect((await repo.watchAccounts().first).length, 1);
+  });
 }
