@@ -671,4 +671,37 @@ void main() {
     expect(restoredAppointment.priceMinor, 350000);
     expect(restoredAppointment.durationMinutes, 45);
   });
+ 
+  test('keeps personal and business account purposes separate through backup restore',
+      () async {
+    final personal = await repo.createAccount(
+      name: 'Личная карта',
+      type: AccountType.card,
+      currency: CurrencyCatalog.rub,
+      initialBalanceMinor: 125000,
+      iconKey: 'card',
+      colorArgb: 0xFF1E3A8A,
+    );
+    final business = await repo.createAccount(
+      name: 'Рабочий счёт',
+      type: AccountType.card,
+      currency: CurrencyCatalog.eur,
+      initialBalanceMinor: 45000,
+      iconKey: 'card',
+      colorArgb: 0xFF0F766E,
+    );
+
+    await repo.setAccountPurpose(business.id, AccountPurpose.business);
+    final purposesBefore = await repo.watchAccountPurposes().first;
+    expect(purposesBefore[personal.id], isNull);
+    expect(purposesBefore[business.id], AccountPurpose.business);
+
+    final backup = await repo.exportLedgerJson();
+    await repo.resetAllData();
+    await repo.importLedgerJson(backup);
+
+    final purposesAfter = await repo.watchAccountPurposes().first;
+    expect(purposesAfter[business.id], AccountPurpose.business);
+    expect(purposesAfter[personal.id], isNull);
+  });
 }
