@@ -7,6 +7,7 @@ import 'package:kapital/core/money/exchange_rate.dart';
 import 'package:kapital/data/local/app_database.dart';
 import 'package:kapital/domain/models/account.dart';
 import 'package:kapital/domain/models/backup_preview.dart';
+import 'package:kapital/domain/models/business_tax_summary.dart';
 import 'package:kapital/domain/models/client_appointment.dart';
 import 'package:kapital/domain/models/work_schedule.dart';
 
@@ -158,6 +159,86 @@ class DriftSettingsStore {
       await _putSetting('account_purposes', jsonEncode(map));
     });
   }
+
+  Stream<Map<String, BudgetScope>> watchBudgetScopes() {
+    final query = _db.select(_db.appSettingsTable)
+      ..where((t) => t.key.equals('budget_scopes'));
+    return query.watchSingleOrNull().map((row) {
+      final raw = row?.value;
+      if (raw == null || raw.isEmpty) return const <String, BudgetScope>{};
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is! Map<Object?, Object?>) {
+          return const <String, BudgetScope>{};
+        }
+        return {
+          for (final entry in decoded.entries)
+            if (entry.key is String && entry.value is String)
+              entry.key! as String: BudgetScope.fromKey(entry.value! as String),
+        };
+      } on FormatException {
+        return const <String, BudgetScope>{};
+      }
+    });
+  }
+
+  Future<void> setBudgetScope(String budgetId, BudgetScope scope) async {
+    await _db.transaction(() async {
+      final row = await (_db.select(_db.appSettingsTable)
+            ..where((t) => t.key.equals('budget_scopes')))
+          .getSingleOrNull();
+      final map = <String, String>{};
+      final raw = row?.value;
+      if (raw != null && raw.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(raw);
+          if (decoded is Map<Object?, Object?>) {
+            for (final entry in decoded.entries) {
+              if (entry.key is String && entry.value is String) {
+                map[entry.key! as String] = entry.value! as String;
+              }
+            }
+          }
+        } on FormatException {
+          // Rebuild invalid preference map.
+        }
+      }
+      if (scope == BudgetScope.all) {
+        map.remove(budgetId);
+      } else {
+        map[budgetId] = scope.storageKey;
+      }
+      await _putSetting('budget_scopes', jsonEncode(map));
+    });
+  }
+
+  Stream<int> watchBusinessTaxRateBps() {
+    final query = _db.select(_db.appSettingsTable)
+      ..where((t) => t.key.equals('business_tax_rate_bps'));
+    return query.watchSingleOrNull().map((row) {
+      final parsed = int.tryParse(row?.value ?? '');
+      if (parsed == null) return 400; // Default 4% self-employed NPD rate.
+      return parsed.clamp(0, 5000);
+    });
+  }
+
+  Future<void> setBusinessTaxRateBps(int rateBps) =>
+      _putSetting('business_tax_rate_bps', rateBps.clamp(0, 5000).toString());
+
+  Stream<int> watchAppointmentReminderMinutes() {
+    final query = _db.select(_db.appSettingsTable)
+      ..where((t) => t.key.equals('appointment_reminder_minutes'));
+    return query.watchSingleOrNull().map((row) {
+      final parsed = int.tryParse(row?.value ?? '');
+      if (parsed == null || parsed < 0) return 0;
+      return parsed.clamp(0, 1440);
+    });
+  }
+
+  Future<void> setAppointmentReminderMinutes(int minutes) => _putSetting(
+        'appointment_reminder_minutes',
+        minutes.clamp(0, 1440).toString(),
+      );
 
   Stream<List<ServiceOffering>> watchServices() {
     final query = _db.select(_db.appSettingsTable)

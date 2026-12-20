@@ -8,6 +8,7 @@ import 'package:kapital/domain/models/client_appointment.dart';
 import 'package:kapital/domain/models/daily_task.dart';
 import 'package:kapital/domain/models/work_schedule.dart';
 import 'package:kapital/l10n/l10n_helpers.dart';
+import 'package:kapital/ui/core/client_contact_actions.dart';
 import 'package:kapital/ui/features/dashboard/widgets/dashboard_cards.dart';
 import 'package:kapital/ui/features/planner/planner_modals.dart';
 
@@ -202,6 +203,7 @@ class AppointmentTimelineCard extends ConsumerWidget {
                   ],
                 ),
               ),
+              ClientQuickContactButton(contactText: client?.phone),
               IconButton(
                 tooltip: context.tr('Повторить запись', 'Repeat booking'),
                 visualDensity: VisualDensity.compact,

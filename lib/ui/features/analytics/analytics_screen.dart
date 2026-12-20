@@ -18,6 +18,7 @@ import 'package:kapital/ui/features/analytics/widgets/account_flow_card.dart';
 import 'package:kapital/ui/features/analytics/widgets/analytics_drilldown_sheets.dart';
 import 'package:kapital/ui/features/analytics/widgets/analytics_kpi_card.dart';
 import 'package:kapital/ui/features/analytics/widgets/budget_limits_card.dart';
+import 'package:kapital/ui/features/analytics/widgets/business_tax_card.dart';
 import 'package:kapital/ui/features/analytics/widgets/cashflow_charts_card.dart';
 import 'package:kapital/ui/features/analytics/widgets/category_breakdown_card.dart';
 import 'package:kapital/ui/features/analytics/widgets/client_income_card.dart';
@@ -72,6 +73,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
         ref.watch(baseCurrencyProvider).value ?? CurrencyCatalog.rub;
     final selectedMonth = ref.watch(selectedMonthProvider);
     final privacyHidden = ref.watch(privacyModeProvider);
+    final businessTaxSummary = ref.watch(businessTaxSummaryProvider);
     final monthLabel = DateFormat.yMMMM(context.dateLocale).format(selectedMonth);
 
     var previousIncome = prevTotals.income;
@@ -236,6 +238,22 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                       ref.read(selectedMonthProvider.notifier).nextMonth();
                     },
                   ),
+                  if (businessTaxSummary != null &&
+                      (_selectedPurpose == AccountPurpose.business ||
+                          (_selectedPurpose == null &&
+                              (businessTaxSummary.grossRevenue.minorUnits > 0 ||
+                                  businessTaxSummary
+                                          .businessExpenses.minorUnits >
+                                      0)))) ...[
+                    const SizedBox(height: 12),
+                    BusinessTaxCard(
+                      summary: businessTaxSummary,
+                      privacyHidden: privacyHidden,
+                      onSelectTaxRateBps: (bps) => ref
+                          .read(ledgerRepositoryProvider)
+                          .setBusinessTaxRateBps(bps),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   if (_selectedPurpose != AccountPurpose.personal) ...[
                     ClientIncomeCard(
@@ -342,7 +360,8 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                       ),
                     ),
                   ],
-                  if (_selectedPurpose == null) ...[
+                  if (_selectedPurpose == null ||
+                      summary.budgetStatuses.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     BudgetLimitsCard(
                       budgetStatuses: summary.budgetStatuses,

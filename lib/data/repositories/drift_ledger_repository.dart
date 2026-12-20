@@ -9,6 +9,7 @@ import 'package:kapital/data/repositories/drift_transaction_store.dart';
 import 'package:kapital/domain/models/account.dart';
 import 'package:kapital/domain/models/backup_preview.dart';
 import 'package:kapital/domain/models/budget.dart';
+import 'package:kapital/domain/models/business_tax_summary.dart';
 import 'package:kapital/domain/models/category.dart';
 import 'package:kapital/domain/models/client_appointment.dart';
 import 'package:kapital/domain/models/daily_task.dart';
@@ -82,6 +83,17 @@ class DriftLedgerRepository implements LedgerRepository {
   @override
   Stream<Map<String, AccountPurpose>> watchAccountPurposes() =>
       _settings.watchAccountPurposes();
+
+  @override
+  Stream<Map<String, BudgetScope>> watchBudgetScopes() =>
+      _settings.watchBudgetScopes();
+
+  @override
+  Stream<int> watchBusinessTaxRateBps() => _settings.watchBusinessTaxRateBps();
+
+  @override
+  Stream<int> watchAppointmentReminderMinutes() =>
+      _settings.watchAppointmentReminderMinutes();
 
   @override
   Stream<List<DailyTask>> watchDailyTasks({
@@ -170,6 +182,18 @@ class DriftLedgerRepository implements LedgerRepository {
   @override
   Future<void> setAccountPurpose(String accountId, AccountPurpose purpose) =>
       _settings.setAccountPurpose(accountId, purpose);
+
+  @override
+  Future<void> setBudgetScope(String budgetId, BudgetScope scope) =>
+      _settings.setBudgetScope(budgetId, scope);
+
+  @override
+  Future<void> setBusinessTaxRateBps(int rateBps) =>
+      _settings.setBusinessTaxRateBps(rateBps);
+
+  @override
+  Future<void> setAppointmentReminderMinutes(int minutes) =>
+      _settings.setAppointmentReminderMinutes(minutes);
 
   @override
   Future<Category> createCategory({

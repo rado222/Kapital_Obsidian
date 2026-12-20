@@ -30,6 +30,8 @@ class SettingsScreen extends ConsumerWidget {
     final privacyHidden = ref.watch(privacyModeProvider);
     final baseCurrency =
         ref.watch(baseCurrencyProvider).value ?? CurrencyCatalog.rub;
+    final reminderMinutes =
+        ref.watch(appointmentReminderMinutesProvider).value ?? 0;
     final preRestoreInfo = ref.watch(preRestoreBackupInfoProvider).value;
 
     return Scaffold(
@@ -196,6 +198,100 @@ class SettingsScreen extends ConsumerWidget {
               InsetGroupedSection(
                 header: context.tr('Планировщик', 'Planner'),
                 children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const SquircleBadge(
+                              size: 32,
+                              radius: 9,
+                              color: Color(0xFF0284C7),
+                              child: Icon(
+                                Icons.notifications_active_outlined,
+                                size: 17,
+                                color: Color(0xFF0284C7),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    context.tr(
+                                      'Напоминания о записях',
+                                      'Appointment Reminders',
+                                    ),
+                                    style: theme.textTheme.bodyLarge?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  Text(
+                                    reminderMinutes == 0
+                                        ? context.tr(
+                                            'Выключены',
+                                            'Disabled',
+                                          )
+                                        : context.tr(
+                                            'Уведомлять за $reminderMinutes мин до визита',
+                                            'Notify $reminderMinutes min before visit',
+                                          ),
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                      fontFeatures: AppTheme.tabularFigures,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final mins in const [0, 30, 60, 120])
+                              ChoiceChip(
+                                visualDensity: VisualDensity.compact,
+                                label: Text(
+                                  mins == 0
+                                      ? context.tr('Выкл', 'Off')
+                                      : mins == 60
+                                          ? context.tr('1 час', '1 hr')
+                                          : mins == 120
+                                              ? context.tr('2 часа', '2 hr')
+                                              : context.tr(
+                                                  '$mins мин',
+                                                  '${mins}m',
+                                                ),
+                                  style: const TextStyle(
+                                    fontFeatures: AppTheme.tabularFigures,
+                                  ),
+                                ),
+                                selected: reminderMinutes == mins,
+                                onSelected: (_) async {
+                                  unawaited(HapticFeedback.selectionClick());
+                                  if (mins > 0) {
+                                    await ref
+                                        .read(
+                                          appointmentReminderServiceProvider,
+                                        )
+                                        .requestPermissions();
+                                  }
+                                  await ref
+                                      .read(ledgerRepositoryProvider)
+                                      .setAppointmentReminderMinutes(mins);
+                                },
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
                   ListTile(
                     leading: const SquircleBadge(
                       size: 32,

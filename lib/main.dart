@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +8,7 @@ import 'package:kapital/app/di/providers.dart';
 import 'package:kapital/app/router/app_router.dart';
 import 'package:kapital/app/theme/app_theme.dart';
 import 'package:kapital/app/theme/card_skins.dart';
+import 'package:kapital/domain/models/client_appointment.dart';
 import 'package:kapital/l10n/app_localizations.dart';
 import 'package:kapital/ui/features/onboarding/onboarding_screen.dart';
 import 'package:path_provider/path_provider.dart';
@@ -58,6 +61,34 @@ class _KapitalAppState extends ConsumerState<KapitalApp>
     final themeMode = ref.watch(themeModeProvider);
     final appLocale = ref.watch(appLocaleProvider);
     final onboardingAsync = ref.watch(onboardingSeenProvider);
+
+    void scheduleReminderSync() {
+      final leadMinutes =
+          ref.read(appointmentReminderMinutesProvider).value ?? 0;
+      final appointments =
+          ref.read(allAppointmentsProvider).value ??
+          const <ClientAppointment>[];
+      final clients = ref.read(clientsProvider).value ?? const <Client>[];
+      final isEn = (ref.read(localeCodeProvider).value ?? 'ru') == 'en';
+      unawaited(
+        ref.read(appointmentReminderServiceProvider).syncUpcomingReminders(
+              appointments: appointments,
+              clientsById: {for (final c in clients) c.id: c},
+              leadMinutes: leadMinutes,
+              isEn: isEn,
+            ),
+      );
+    }
+
+    ref
+      ..listen(appointmentReminderMinutesProvider, (_, _) {
+        scheduleReminderSync();
+      })
+      ..listen(allAppointmentsProvider, (_, _) {
+        if ((ref.read(appointmentReminderMinutesProvider).value ?? 0) > 0) {
+          scheduleReminderSync();
+        }
+      });
 
     return MaterialApp.router(
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,

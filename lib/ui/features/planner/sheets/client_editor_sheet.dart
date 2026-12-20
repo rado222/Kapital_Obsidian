@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kapital/app/di/providers.dart';
 import 'package:kapital/app/theme/app_theme.dart';
 import 'package:kapital/domain/models/client_appointment.dart';
+import 'package:kapital/domain/use_cases/client_contact_links.dart';
 import 'package:kapital/l10n/l10n_helpers.dart';
 import 'package:kapital/ui/core/apple_surfaces.dart';
 
@@ -153,6 +154,57 @@ class _ClientEditorSheetState extends ConsumerState<_ClientEditorSheet> {
                     ),
                   );
                   return;
+                }
+                final existingClients =
+                    ref.read(clientsProvider).value ?? const <Client>[];
+                final duplicate = ClientContactHelper.findDuplicateClient(
+                  clients: existingClients,
+                  name: name,
+                  phone: _phoneCtrl.text,
+                  excludeClientId: widget.existing?.id,
+                );
+                if (duplicate != null) {
+                  final useExisting = await showDialog<bool>(
+                    context: context,
+                    builder: (dialogCtx) => AlertDialog(
+                      icon: const Icon(Icons.people_outline_rounded),
+                      title: Text(
+                        dialogCtx.tr(
+                          'Похожий клиент уже есть',
+                          'Similar client already exists',
+                        ),
+                      ),
+                      content: Text(
+                        dialogCtx.tr(
+                          'В базе уже найден клиент «${duplicate.name}»${duplicate.phone != null ? ' (${duplicate.phone})' : ''}. Чтобы не плодить дубли, можно выбрать его или всё равно сохранить новую карточку.',
+                          'A matching client "${duplicate.name}"${duplicate.phone != null ? ' (${duplicate.phone})' : ''} already exists. Use the existing profile to avoid duplicates or save anyway?',
+                        ),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.of(dialogCtx).pop(false),
+                          child: Text(
+                            dialogCtx.tr('Всё равно сохранить', 'Save anyway'),
+                          ),
+                        ),
+                        FilledButton(
+                          onPressed: () => Navigator.of(dialogCtx).pop(true),
+                          child: Text(
+                            dialogCtx.tr(
+                              'Выбрать существующего',
+                              'Use existing',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (!context.mounted) return;
+                  if (useExisting == null) return;
+                  if (useExisting) {
+                    Navigator.of(context).pop(duplicate);
+                    return;
+                  }
                 }
                 HapticFeedback.lightImpact().ignore();
                 final saved =

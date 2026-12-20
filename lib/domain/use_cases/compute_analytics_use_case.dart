@@ -4,6 +4,7 @@ import 'package:kapital/core/money/money.dart';
 import 'package:kapital/domain/models/account.dart';
 import 'package:kapital/domain/models/analytics_summary.dart';
 import 'package:kapital/domain/models/budget.dart';
+import 'package:kapital/domain/models/business_tax_summary.dart';
 import 'package:kapital/domain/models/category.dart';
 import 'package:kapital/domain/models/client_appointment.dart';
 import 'package:kapital/domain/models/financial_transaction.dart';
@@ -122,6 +123,8 @@ class ComputeAnalyticsUseCase {
     required DateTime periodEnd,
     required int pendingSyncCount,
     List<Client> clients = const [],
+    Map<String, AccountPurpose> accountPurposes = const {},
+    Map<String, BudgetScope> budgetScopes = const {},
   }) {
     var totalNetWorth = Money.zero(baseCurrency);
     for (final account in accounts) {
@@ -136,6 +139,10 @@ class ComputeAnalyticsUseCase {
     var periodExpense = Money.zero(baseCurrency);
 
     final spendByCatMinor = <String, int>{};
+    final personalSpendByCatMinor = <String, int>{};
+    final businessSpendByCatMinor = <String, int>{};
+    var personalTotalExpenseMinor = 0;
+    var businessTotalExpenseMinor = 0;
     final expTxByCat = <String, List<FinancialTransaction>>{};
     final incomeByCatMinor = <String, int>{};
     final incTxByCat = <String, List<FinancialTransaction>>{};
@@ -173,6 +180,16 @@ class ComputeAnalyticsUseCase {
             (dailyExpense[dayKey] ?? 0) + converted.minorUnits;
         spendByCatMinor[catId] =
             (spendByCatMinor[catId] ?? 0) + converted.minorUnits;
+        final purpose = accountPurposes[tx.accountId] ?? AccountPurpose.personal;
+        if (purpose == AccountPurpose.business) {
+          businessTotalExpenseMinor += converted.minorUnits;
+          businessSpendByCatMinor[catId] =
+              (businessSpendByCatMinor[catId] ?? 0) + converted.minorUnits;
+        } else {
+          personalTotalExpenseMinor += converted.minorUnits;
+          personalSpendByCatMinor[catId] =
+              (personalSpendByCatMinor[catId] ?? 0) + converted.minorUnits;
+        }
         (expTxByCat[catId] ??= []).add(tx);
         expenseByAccMinor[tx.accountId] =
             (expenseByAccMinor[tx.accountId] ?? 0) + converted.minorUnits;
@@ -289,9 +306,22 @@ class ComputeAnalyticsUseCase {
 
     final budgetStatuses = budgets.map((budget) {
       final limitInBase = rateTable.convert(budget.limit, baseCurrency);
-      final spentMinor = budget.categoryId == null
-          ? totalExpenseMinor
-          : (spendByCatMinor[budget.categoryId] ?? 0);
+      final scope = budgetScopes[budget.id] ?? BudgetScope.all;
+      final int spentMinor;
+      switch (scope) {
+        case BudgetScope.all:
+          spentMinor = budget.categoryId == null
+              ? totalExpenseMinor
+              : (spendByCatMinor[budget.categoryId] ?? 0);
+        case BudgetScope.personal:
+          spentMinor = budget.categoryId == null
+              ? personalTotalExpenseMinor
+              : (personalSpendByCatMinor[budget.categoryId] ?? 0);
+        case BudgetScope.business:
+          spentMinor = budget.categoryId == null
+              ? businessTotalExpenseMinor
+              : (businessSpendByCatMinor[budget.categoryId] ?? 0);
+      }
       final spentInBase = Money(minorUnits: spentMinor, currency: baseCurrency);
       final remainingInBase = limitInBase - spentInBase;
       final utilization = limitInBase.minorUnits > 0

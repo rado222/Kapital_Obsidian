@@ -6,12 +6,14 @@ import 'package:kapital/core/money/currency.dart';
 import 'package:kapital/core/money/exchange_rate.dart';
 import 'package:kapital/core/money/money.dart';
 import 'package:kapital/data/local/app_database.dart';
+import 'package:kapital/data/local/appointment_reminder_service.dart';
 import 'package:kapital/data/local/backup_file_service.dart';
 import 'package:kapital/data/repositories/drift_ledger_repository.dart';
 import 'package:kapital/domain/models/account.dart';
 import 'package:kapital/domain/models/analytics_summary.dart';
 import 'package:kapital/domain/models/backup_preview.dart';
 import 'package:kapital/domain/models/budget.dart';
+import 'package:kapital/domain/models/business_tax_summary.dart';
 import 'package:kapital/domain/models/category.dart';
 import 'package:kapital/domain/models/client_appointment.dart';
 import 'package:kapital/domain/models/daily_task.dart';
@@ -33,6 +35,11 @@ final ledgerRepositoryProvider = Provider<LedgerRepository>((ref) {
 
 final backupFileServiceProvider = Provider<BackupFileService>((ref) {
   return BackupFileService();
+});
+
+final appointmentReminderServiceProvider =
+    Provider<AppointmentReminderService>((ref) {
+  return AppointmentReminderService();
 });
 
 final preRestoreBackupInfoProvider =
@@ -63,6 +70,20 @@ final accountSkinsProvider = StreamProvider<Map<String, String>>((ref) {
 final accountPurposesProvider =
     StreamProvider<Map<String, AccountPurpose>>((ref) {
   return ref.watch(ledgerRepositoryProvider).watchAccountPurposes();
+});
+
+final budgetScopesProvider = StreamProvider<Map<String, BudgetScope>>((ref) {
+  return ref.watch(ledgerRepositoryProvider).watchBudgetScopes();
+});
+
+final businessTaxRateBpsProvider = StreamProvider<int>((ref) {
+  return ref.watch(ledgerRepositoryProvider).watchBusinessTaxRateBps();
+});
+
+final appointmentReminderMinutesProvider = StreamProvider<int>((ref) {
+  return ref
+      .watch(ledgerRepositoryProvider)
+      .watchAppointmentReminderMinutes();
 });
 
 final onboardingSeenProvider = StreamProvider<bool>((ref) {
@@ -458,6 +479,8 @@ final analyticsSummaryProvider = Provider<AsyncValue<AnalyticsSummary>>((ref) {
   final periodTxAsync = ref.watch(periodTransactionsProvider);
   final budgetsAsync = ref.watch(budgetsProvider);
   final clientsAsync = ref.watch(clientsProvider);
+  final purposesAsync = ref.watch(accountPurposesProvider);
+  final budgetScopesAsync = ref.watch(budgetScopesProvider);
   final syncCountAsync = ref.watch(pendingSyncCountProvider);
   final rateTable = ref.watch(exchangeRateTableProvider);
   final month = ref.watch(selectedMonthProvider);
@@ -501,6 +524,8 @@ final analyticsSummaryProvider = Provider<AsyncValue<AnalyticsSummary>>((ref) {
     periodEnd: end,
     pendingSyncCount: syncCountAsync.value ?? 0,
     clients: clients,
+    accountPurposes: purposesAsync.value ?? const <String, AccountPurpose>{},
+    budgetScopes: budgetScopesAsync.value ?? const <String, BudgetScope>{},
   );
 
   return AsyncValue.data(summary);
@@ -515,6 +540,7 @@ final analyticsSummaryForPurposeProvider =
   final periodTxAsync = ref.watch(periodTransactionsProvider);
   final purposesAsync = ref.watch(accountPurposesProvider);
   final budgetsAsync = ref.watch(budgetsProvider);
+  final budgetScopesAsync = ref.watch(budgetScopesProvider);
   final clientsAsync = ref.watch(clientsProvider);
   final syncCountAsync = ref.watch(pendingSyncCountProvider);
   final rateTable = ref.watch(exchangeRateTableProvider);
@@ -568,22 +594,46 @@ final analyticsSummaryForPurposeProvider =
 
   final start = DateTime(month.year, month.month, 1);
   final end = DateTime(month.year, month.month + 1, 0);
+  final allBudgets = budgetsAsync.value ?? const <Budget>[];
+  final budgetScopes =
+      budgetScopesAsync.value ?? const <String, BudgetScope>{};
+  final targetScope = purpose == AccountPurpose.business
+      ? BudgetScope.business
+      : BudgetScope.personal;
+  final scopedBudgets = allBudgets.where((b) {
+    return (budgetScopes[b.id] ?? BudgetScope.all) == targetScope;
+  }).toList();
   final summary = _computeAnalytics.execute(
     baseCurrency: baseCurrency,
     rateTable: rateTable,
     accounts: scopedAccounts,
     categories: categories,
     periodTransactions: scopedTransactions,
-    // Existing budgets are category-wide rather than account-purpose specific.
-    // Hide them in scoped views instead of presenting misleading mixed totals.
-    budgets: const [],
+    budgets: scopedBudgets,
     periodStart: start,
     periodEnd: end,
     pendingSyncCount: syncCountAsync.value ?? 0,
     clients: clientsAsync.value ?? const <Client>[],
+    accountPurposes: purposes,
+    budgetScopes: budgetScopes,
   );
 
   return AsyncValue.data(summary);
+});
+
+const _computeBusinessTax = ComputeBusinessTaxUseCase();
+
+/// Computes net business profit and self-employed tax reserve for the active month.
+final businessTaxSummaryProvider = Provider<BusinessTaxSummary?>((ref) {
+  final businessSummary =
+      ref.watch(analyticsSummaryForPurposeProvider(AccountPurpose.business)).value;
+  if (businessSummary == null) return null;
+  final taxRateBps = ref.watch(businessTaxRateBpsProvider).value ?? 400;
+  return _computeBusinessTax.execute(
+    grossRevenue: businessSummary.periodIncome,
+    businessExpenses: businessSummary.periodExpense,
+    taxRateBps: taxRateBps,
+  );
 });
 
 final allTimeClientIncomeProvider = Provider<ClientIncomeBreakdown>((ref) {

@@ -10,6 +10,7 @@ import 'package:kapital/core/money/currency.dart';
 import 'package:kapital/core/money/exchange_rate.dart';
 import 'package:kapital/domain/models/account.dart';
 import 'package:kapital/domain/models/budget.dart';
+import 'package:kapital/domain/models/business_tax_summary.dart';
 import 'package:kapital/domain/models/category.dart';
 import 'package:kapital/domain/models/client_appointment.dart';
 import 'package:kapital/domain/models/daily_task.dart';
@@ -160,6 +161,25 @@ class _FakeSettingsRepo implements LedgerRepository {
 
   @override
   Future<void> importLedgerJson(String jsonString) async {}
+
+  @override
+  Stream<Map<String, BudgetScope>> watchBudgetScopes() =>
+      Stream.value(const <String, BudgetScope>{});
+
+  @override
+  Stream<int> watchBusinessTaxRateBps() => Stream.value(400);
+
+  @override
+  Stream<int> watchAppointmentReminderMinutes() => Stream.value(0);
+
+  @override
+  Future<void> setBudgetScope(String budgetId, BudgetScope scope) async {}
+
+  @override
+  Future<void> setBusinessTaxRateBps(int rateBps) async {}
+
+  @override
+  Future<void> setAppointmentReminderMinutes(int minutes) async {}
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -731,7 +751,7 @@ void main() {
     expect(find.text('Активный Клиент'), findsOneWidget);
     expect(find.text('Давний Клиент'), findsOneWidget);
 
-    await tester.tap(find.text('Давно не были'));
+    await tester.tap(find.textContaining('Давно не были'));
     await tester.pumpAndSettle();
     expect(find.text('Давний Клиент'), findsOneWidget);
     expect(find.text('Активный Клиент'), findsNothing);
