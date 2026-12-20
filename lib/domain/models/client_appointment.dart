@@ -150,3 +150,79 @@ class ClientRevenueStat extends Equatable {
         lastVisitAt,
       ];
 }
+
+/// Reusable price and duration defaults for services offered to clients.
+///
+/// Appointments keep their own title, price, currency, and duration snapshots,
+/// so editing a catalog entry never changes historical bookings.
+class ServiceOffering extends Equatable {
+  const ServiceOffering({
+    required this.id,
+    required this.name,
+    required this.priceMinor,
+    required this.currency,
+    required this.durationMinutes,
+    this.description,
+    this.isActive = true,
+  });
+
+  final String id;
+  final String name;
+  final String? description;
+  final int priceMinor;
+  final Currency currency;
+  final int durationMinutes;
+  final bool isActive;
+
+  Money get price => Money(minorUnits: priceMinor, currency: currency);
+
+  factory ServiceOffering.fromJson(Map<String, dynamic> json) {
+    final id = json['id'];
+    final name = json['name'];
+    final priceMinor = json['price_minor'];
+    final currencyCode = json['currency_code'];
+    final durationMinutes = json['duration_minutes'];
+
+    if (id is! String || id.trim().isEmpty ||
+        name is! String || name.trim().isEmpty ||
+        priceMinor is! int || priceMinor < 0 ||
+        currencyCode is! String ||
+        durationMinutes is! int ||
+        durationMinutes < 5 || durationMinutes > 1440) {
+      throw const FormatException('Invalid service catalog entry.');
+    }
+
+    return ServiceOffering(
+      id: id,
+      name: name.trim(),
+      description: json['description'] is String
+          ? (json['description'] as String).trim()
+          : null,
+      priceMinor: priceMinor,
+      currency: CurrencyCatalog.byCode(currencyCode),
+      durationMinutes: durationMinutes,
+      isActive: json['is_active'] is bool ? json['is_active'] as bool : true,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'description': description,
+        'price_minor': priceMinor,
+        'currency_code': currency.code,
+        'duration_minutes': durationMinutes,
+        'is_active': isActive,
+      };
+
+  @override
+  List<Object?> get props => [
+        id,
+        name,
+        description,
+        priceMinor,
+        currency.code,
+        durationMinutes,
+        isActive,
+      ];
+}
