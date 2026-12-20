@@ -509,17 +509,23 @@ final analyticsSummaryForPurposeProvider =
   final rateTable = ref.watch(exchangeRateTableProvider);
   final month = ref.watch(selectedMonthProvider);
 
-  for (final asyncValue in [
-    baseCurrAsync,
-    accountsAsync,
-    categoriesAsync,
-    periodTxAsync,
-    purposesAsync,
-    budgetsAsync,
-  ]) {
-    if (asyncValue.hasError) {
-      return AsyncValue.error(asyncValue.error!, asyncValue.stackTrace!);
-    }
+  if (baseCurrAsync.hasError) {
+    return AsyncValue.error(baseCurrAsync.error!, baseCurrAsync.stackTrace!);
+  }
+  if (accountsAsync.hasError) {
+    return AsyncValue.error(accountsAsync.error!, accountsAsync.stackTrace!);
+  }
+  if (categoriesAsync.hasError) {
+    return AsyncValue.error(categoriesAsync.error!, categoriesAsync.stackTrace!);
+  }
+  if (periodTxAsync.hasError) {
+    return AsyncValue.error(periodTxAsync.error!, periodTxAsync.stackTrace!);
+  }
+  if (purposesAsync.hasError) {
+    return AsyncValue.error(purposesAsync.error!, purposesAsync.stackTrace!);
+  }
+  if (budgetsAsync.hasError) {
+    return AsyncValue.error(budgetsAsync.error!, budgetsAsync.stackTrace!);
   }
 
   final baseCurrency = baseCurrAsync.value;
