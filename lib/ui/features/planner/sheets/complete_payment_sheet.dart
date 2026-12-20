@@ -124,7 +124,10 @@ class _CompletePaymentSheetState extends ConsumerState<_CompletePaymentSheet> {
           const SizedBox(height: 6),
           if (accounts.isEmpty)
             OutlinedButton.icon(
-              onPressed: () => showAccountEditorSheet(context),
+              onPressed: () => showAccountEditorSheet(
+                context,
+                initialPurpose: AccountPurpose.business,
+              ),
               icon: const Icon(Icons.add_card_rounded, size: 17),
               label: Text(
                 context.tr('Сначала добавьте кошелёк', 'Add a wallet first'),
