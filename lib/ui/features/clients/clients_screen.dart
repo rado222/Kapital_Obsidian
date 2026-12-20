@@ -72,6 +72,11 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
           ),
         ),
         actions: [
+          IconButton(
+            tooltip: context.tr('Прайс услуг', 'Service price list'),
+            onPressed: () => context.push('/services'),
+            icon: const Icon(Icons.design_services_outlined),
+          ),
           SettingsActionButton(onTap: () => context.push('/settings')),
           CompactCurrencyChip(
             currency: baseCurrency,
