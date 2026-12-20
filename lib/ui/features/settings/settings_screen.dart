@@ -451,6 +451,19 @@ Future<void> _showImportFromClipboardDialog(
   final clip = await Clipboard.getData(Clipboard.kTextPlain);
   final raw = clip?.text?.trim() ?? '';
   if (!context.mounted) return;
+  if (raw.length > 25 * 1024 * 1024) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          context.tr(
+            'Резервная копия слишком большая для импорта (максимум 25 МБ)',
+            'Backup is too large to import (25 MB maximum)',
+          ),
+        ),
+      ),
+    );
+    return;
+  }
 
   Map<String, dynamic>? parsed;
   try {
