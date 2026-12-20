@@ -82,9 +82,12 @@ void main() {
           expiredOnce = false;
           return http.Response(jsonEncode({'message': 'JWT expired'}), 401);
         }
-        return http.Response(
-          jsonEncode(cloudRow == null ? const <dynamic>[] : [cloudRow]),
+        return http.Response.bytes(
+          utf8.encode(
+            jsonEncode(cloudRow == null ? const <dynamic>[] : [cloudRow]),
+          ),
           200,
+          headers: const {'content-type': 'application/json; charset=utf-8'},
         );
       }
 
