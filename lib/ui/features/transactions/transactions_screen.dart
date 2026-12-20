@@ -9,7 +9,7 @@ import 'package:kapital/domain/models/account.dart';
 import 'package:kapital/domain/models/category.dart';
 import 'package:kapital/domain/models/client_appointment.dart';
 import 'package:kapital/domain/models/financial_transaction.dart';
-import 'package:kapital/domain/usecases/transaction_purpose_filter.dart';
+import 'package:kapital/domain/use_cases/transaction_purpose_filter.dart';
 import 'package:kapital/l10n/l10n_helpers.dart';
 import 'package:kapital/ui/core/currency_switcher_sheet.dart';
 import 'package:kapital/ui/core/tactile.dart';

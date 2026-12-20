@@ -84,6 +84,15 @@ These changes separate reporting by the account used for the transaction; they d
 5. Run analyzer/build/test CI and verify behavior on devices.
 
 
+## Follow-up status after Stages 1–4 (`v1.2.0`)
+
+- **Android release signing (`High`):** Resolved — private upload keystore configured via GitHub Actions secrets with fail-closed Gradle checks (`android/app/build.gradle.kts`) and automatic CI build numbering.
+- **File-based backup export/import & pre-restore recovery (`High`):** Resolved — primary backup flow now exports/imports `.json` files via OS Share Sheet / File Picker (`share_plus` + `file_picker`), shows a validated `BackupPreview` with cross-reference checks, and saves an atomic pre-restore recovery snapshot (`BackupFileService`) with 1-tap rollback.
+- **Purpose-aware budgets (`Product`):** Resolved — budgets support `All / Personal / Business` scopes stored in `app_settings` and evaluated cleanly in `ComputeAnalyticsUseCase`.
+- **Biometric / PIN App Lock & SQLite hardening (`Medium`):** Added `local_auth` App Lock (excluded from cross-device JSON exports), `android:allowBackup="false"`, and `PRAGMA foreign_keys = ON;`.
+- **Cloud Sync security:** Supabase access/refresh tokens are stored strictly in OS Keychain / Android Keystore (`flutter_secure_storage`) and never written into SQLite or JSON backups; cloud data is isolated per user via Postgres RLS (`docs/SUPABASE_SYNC_SETUP.md`).
+- **Remaining optional future item:** SQLite database-at-rest encryption via SQLCipher if offline filesystem extraction protection beyond OS full-disk encryption becomes required.
+
 ### Follow-up separation work
 - Added Personal / Business / All filters to the transaction journal. Income and expense operations follow their source account purpose; transfers between personal and business wallets appear in both ledger filters because they connect both sides. They remain transfers and are not counted as income or expense.
 - Added a confirmation dialog before changing an existing wallet's purpose. The dialog explains that all historical operations for that wallet will be reclassified in journal and analytics views; transaction records and balances are not modified.

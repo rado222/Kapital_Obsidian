@@ -1,17 +1,44 @@
-# kapital
+# Капитал Pro (`Kapital_Obsidian`)
 
-A new Flutter project.
+Кроссплатформенное **offline-first** Flutter-приложение для учёта личных и бизнес-финансов, мультивалютных счетов и мини-CRM для мастеров и самозанятых (Android, iOS SideStore, macOS, Windows).
 
-## Getting Started
+## Основные возможности (`v1.2.0`)
 
-This project is a starting point for a Flutter application.
+- **Финансы и мультивалютность:**
+  - Все суммы хранятся строго в целых минимальных единицах (`int minorUnits` через `Money` + `Currency`), курсы — в масштабированном `int` (`10^8`), без `double`.
+  - Разделение счетов на **Личное / Бизнес**, журнал операций с фильтрами, переводы без искажения дохода/расхода, раздельные бюджеты (**Все / Личное / Бизнес**).
+  - Встроенный калькулятор выражений в полях суммы (`2500 + 800`, `1500 * 2`, `4000 / 2`).
+- **Мини-CRM и планировщик:**
+  - База клиентов с прайсом услуг, историей оплат, защитой от дублей и фильтром «Давно не были».
+  - Календарь записей с графиком смен **2/2**, генератором **«Свободные окна»** (Копировать / Поделиться), связью с клиентом в 1 тап (**Telegram / WhatsApp / Звонок**) и локальными напоминаниями.
+  - Быстрые заметки и рукописные наброски с разбором расписания.
+- **Бизнес-аналитика и налоги:**
+  - Расчёт **чистой прибыли и налога НПД (`0% / 4% / 6% / 13%`)**.
+  - Офлайн-экспорт **PDF-отчёта для налоговой** (со встроенным кириллическим шрифтом Roboto) и **CSV-таблицы** для Excel/Numbers.
+- **Персонализация и дизайн:**
+  - **6 цветовых палитр интерфейса** (включая чистый **AMOLED Pitch Black `#000000`**), Светлая / Тёмная / Системная темы.
+  - **33 встроенных стиля карт** (18 популярных банковских/металлических + 15 арт-скинов) и загрузка своих **PNG / JPG / GIF** для любого кошелька и «Общего капитала».
+- **Безопасность, бэкапы и синк:**
+  - Блокировка входа по **Face ID / отпечатку / PIN** (`local_auth`), режим скрытия балансов.
+  - Файловый экспорт и импорт `.json` с проверкой схемы/связей, предпросмотром и автосохранением копии до импорта с откатом в 1 клик.
+  - Облачная синхронизация **Android ↔ iPhone** через личный проект Supabase с RLS, хранением токенов в Keychain/Keystore и явным разрешением конфликтов.
 
-A few resources to get you started if this is your first Flutter project:
+## Архитектура
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+Строгое разделение слоёв **`UI → Domain → Data`** (подробные правила в [AGENTS.md](AGENTS.md)):
+- `lib/core/` — деньги (`Money`, `Currency`, `ExchangeRate`), `UUID v7`, метаданные сборки.
+- `lib/domain/` — неизменяемые модели, интерфейсы репозиториев и чистые use cases (`lib/domain/use_cases/`).
+- `lib/data/` — Drift/SQLite (WAL + `PRAGMA foreign_keys = ON`, soft-delete, `sync_outbox`), файловые сервисы, PDF/CSV экспорт, Supabase REST-клиент.
+- `lib/ui/` — адаптивный Flutter UI (`NavigationBar` / `NavigationRail`) через Riverpod.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Документация
+
+- [Настройка приватной подписи Android Release APK](docs/ANDROID_RELEASE_SIGNING.md)
+- [Настройка облачной синхронизации Supabase (Android ↔ iPhone)](docs/SUPABASE_SYNC_SETUP.md)
+- [Аудит безопасности и надёжности](docs/SECURITY_AUDIT.md)
+
+## CI / CD (GitHub Actions)
+
+Workflow [.github/workflows/build.yml](.github/workflows/build.yml) автоматически:
+- На каждом Pull Request прогоняет `dart analyze`, `flutter test --reporter expanded` и `flutter build apk --debug`.
+- На пуше в `main` собирает подписанный **Android Release APK** и **iOS SideStore IPA** с авто-версионированием (`--build-number=${{ github.run_number }}`).
