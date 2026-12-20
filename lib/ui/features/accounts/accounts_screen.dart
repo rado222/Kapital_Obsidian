@@ -480,10 +480,7 @@ class _WalletCard extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    '${purpose.label(context.isEn)} • ${account.type.label(context.isEn)}' +
-                        (account.includeInTotal
-                            ? ''
-                            : context.tr(' • Скрыт', ' • Hidden')),
+                    '${purpose.label(context.isEn)} • ${account.type.label(context.isEn)}${account.includeInTotal ? '' : context.tr(' • Скрыт', ' • Hidden')}',
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: Colors.white70,
                     ),
