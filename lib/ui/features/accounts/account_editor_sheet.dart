@@ -579,6 +579,7 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
     if (_isEdit) {
       final currentPurposes = ref.read(accountPurposesProvider).value ??
           await ref.read(accountPurposesProvider.future);
+      if (!mounted) return;
       final previousPurpose =
           currentPurposes[widget.existing!.id] ?? AccountPurpose.personal;
       if (!_purposeTouched) {
