@@ -54,15 +54,146 @@ class Money extends Equatable implements Comparable<Money> {
     return minorUnits.compareTo(other.minorUnits);
   }
 
-  /// Parses human input like "12 500,50", "12500.5", "-99.99" into exact minor units
-  /// using pure string/integer parsing without `double.parse`.
+  /// Parses human input like "12 500,50", "12500.5", "-99.99", or simple
+  /// arithmetic expressions like "2500 + 800" / "1500 * 2" into exact minor units
+  /// using pure integer/rational arithmetic without `double.parse`.
   static Money? tryParse(String input, Currency currency) {
     final cleaned = input
         .replaceAll(RegExp(r'[\s\u00A0\u202F_]'), '')
         .replaceAll(',', '.')
+        .replaceAll('×', '*')
+        .replaceAll('÷', '/')
+        .replaceAll('−', '-')
         .trim();
     if (cleaned.isEmpty) return null;
 
+    if (_hasInfixOperator(cleaned)) {
+      return _tryParseExpression(cleaned, currency);
+    }
+    return _tryParseSingleNumber(cleaned, currency);
+  }
+
+  static bool _hasInfixOperator(String s) {
+    for (var i = 1; i < s.length; i++) {
+      final ch = s[i];
+      if (ch == '+' || ch == '-' || ch == '*' || ch == '/') {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  static Money? _tryParseExpression(String expr, Currency currency) {
+    final numbers = <(BigInt, BigInt)>[];
+    final operators = <String>[];
+    var i = 0;
+
+    while (i < expr.length) {
+      var negative = false;
+      if (expr[i] == '+' || expr[i] == '-') {
+        negative = expr[i] == '-';
+        i++;
+      }
+      final start = i;
+      var dotCount = 0;
+      while (i < expr.length) {
+        final code = expr.codeUnitAt(i);
+        final isDigit = code >= 48 && code <= 57;
+        if (isDigit) {
+          i++;
+        } else if (expr[i] == '.' && dotCount == 0) {
+          dotCount++;
+          i++;
+        } else {
+          break;
+        }
+      }
+      if (i == start) return null;
+      final token = expr.substring(start, i);
+      final rational = _parseRational(token, negative: negative);
+      if (rational == null) return null;
+      numbers.add(rational);
+
+      if (i < expr.length) {
+        final op = expr[i];
+        if (op != '+' && op != '-' && op != '*' && op != '/') return null;
+        operators.add(op);
+        i++;
+        if (i == expr.length) return null; // trailing operator
+      }
+    }
+
+    if (numbers.isEmpty || operators.length != numbers.length - 1) return null;
+
+    // Pass 1: evaluate * and /
+    final reducedNums = <(BigInt, BigInt)>[numbers.first];
+    final reducedOps = <String>[];
+    for (var idx = 0; idx < operators.length; idx++) {
+      final op = operators[idx];
+      final rhs = numbers[idx + 1];
+      if (op == '*' || op == '/') {
+        final lhs = reducedNums.removeLast();
+        if (op == '*') {
+          reducedNums.add(_simplify(lhs.$1 * rhs.$1, lhs.$2 * rhs.$2));
+        } else {
+          if (rhs.$1 == BigInt.zero) return null;
+          reducedNums.add(_simplify(lhs.$1 * rhs.$2, lhs.$2 * rhs.$1));
+        }
+      } else {
+        reducedOps.add(op);
+        reducedNums.add(rhs);
+      }
+    }
+
+    // Pass 2: evaluate + and -
+    var acc = reducedNums.first;
+    for (var idx = 0; idx < reducedOps.length; idx++) {
+      final rhs = reducedNums[idx + 1];
+      if (reducedOps[idx] == '+') {
+        acc = _simplify(acc.$1 * rhs.$2 + rhs.$1 * acc.$2, acc.$2 * rhs.$2);
+      } else {
+        acc = _simplify(acc.$1 * rhs.$2 - rhs.$1 * acc.$2, acc.$2 * rhs.$2);
+      }
+    }
+
+    final factor = BigInt.from(currency.minorFactor);
+    final scaledNum = acc.$1 * factor;
+    final den = acc.$2;
+    final isNeg = scaledNum.isNegative;
+    final absNum = scaledNum.abs();
+    final halfDen = den ~/ BigInt.two;
+    final rounded = (absNum + halfDen) ~/ den;
+    final signed = isNeg ? -rounded : rounded;
+    if (!signed.isValidInt) return null;
+    return Money(minorUnits: signed.toInt(), currency: currency);
+  }
+
+  static (BigInt, BigInt)? _parseRational(
+    String token, {
+    required bool negative,
+  }) {
+    final parts = token.split('.');
+    if (parts.length > 2) return null;
+    final wholeStr = parts[0].isEmpty ? '0' : parts[0];
+    final fracStr = parts.length == 2 ? parts[1] : '';
+    if (wholeStr.isEmpty && fracStr.isEmpty) return null;
+    final combined = BigInt.tryParse('$wholeStr$fracStr');
+    if (combined == null) return null;
+    final den = BigInt.from(10).pow(fracStr.length);
+    return _simplify(negative ? -combined : combined, den);
+  }
+
+  static (BigInt, BigInt) _simplify(BigInt num, BigInt den) {
+    if (den.isNegative) {
+      num = -num;
+      den = -den;
+    }
+    if (num == BigInt.zero) return (BigInt.zero, BigInt.one);
+    final g = num.abs().gcd(den);
+    return (num ~/ g, den ~/ g);
+  }
+
+  static Money? _tryParseSingleNumber(String cleaned, Currency currency) {
     var negative = false;
     var unsigned = cleaned;
     if (unsigned.startsWith('-')) {

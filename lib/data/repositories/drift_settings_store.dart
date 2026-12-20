@@ -67,6 +67,13 @@ class DriftSettingsStore {
     });
   }
 
+  Stream<String> watchThemePresetCode() {
+    final query = _db.select(_db.appSettingsTable)
+      ..where((t) => t.key.equals('theme_preset'));
+
+    return query.watchSingleOrNull().map((row) => row?.value ?? 'obsidian');
+  }
+
   Stream<bool> watchPrivacyMode() {
     final query = _db.select(_db.appSettingsTable)
       ..where((t) => t.key.equals('privacy_mode'));
@@ -347,6 +354,9 @@ class DriftSettingsStore {
         (mode == 'light' || mode == 'dark') ? mode : 'system';
     return _putSetting('theme_mode', normalized);
   }
+
+  Future<void> setThemePresetCode(String presetCode) =>
+      _putSetting('theme_preset', presetCode.trim().isEmpty ? 'obsidian' : presetCode.trim());
 
   Future<void> setPrivacyMode({required bool hidden}) =>
       _putSetting('privacy_mode', hidden ? 'true' : 'false');

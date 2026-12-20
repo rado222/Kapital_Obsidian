@@ -1,6 +1,123 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+/// Selectable visual palette presets (affecting both Dark and Light modes).
+enum AppThemePreset {
+  obsidian(
+    key: 'obsidian',
+    nameRu: 'Obsidian',
+    nameEn: 'Obsidian',
+    previewArgb: 0xFF0A7E75,
+    darkBgArgb: 0xFF090A0D,
+    darkCardArgb: 0xFF121419,
+    darkElevatedArgb: 0xFF1A1D24,
+    darkBorderArgb: 0xFF22252C,
+    darkPrimaryArgb: 0xFFF4F5F7,
+    darkOnPrimaryArgb: 0xFF090A0D,
+    lightPrimaryArgb: 0xFF0A7E75,
+  ),
+  amoled(
+    key: 'amoled',
+    nameRu: 'AMOLED Чёрный',
+    nameEn: 'AMOLED Black',
+    previewArgb: 0xFF000000,
+    darkBgArgb: 0xFF000000,
+    darkCardArgb: 0xFF0A0B0E,
+    darkElevatedArgb: 0xFF13151B,
+    darkBorderArgb: 0xFF1D2028,
+    darkPrimaryArgb: 0xFFFFFFFF,
+    darkOnPrimaryArgb: 0xFF000000,
+    lightPrimaryArgb: 0xFF111827,
+  ),
+  midnight(
+    key: 'midnight',
+    nameRu: 'Индиго',
+    nameEn: 'Midnight',
+    previewArgb: 0xFF2563EB,
+    darkBgArgb: 0xFF070A12,
+    darkCardArgb: 0xFF0F1524,
+    darkElevatedArgb: 0xFF172033,
+    darkBorderArgb: 0xFF22304B,
+    darkPrimaryArgb: 0xFF60A5FA,
+    darkOnPrimaryArgb: 0xFF061024,
+    lightPrimaryArgb: 0xFF1D4ED8,
+  ),
+  gold(
+    key: 'gold',
+    nameRu: 'Золото',
+    nameEn: 'Carbon Gold',
+    previewArgb: 0xFFD4A843,
+    darkBgArgb: 0xFF0B0A08,
+    darkCardArgb: 0xFF15130F,
+    darkElevatedArgb: 0xFF1F1C15,
+    darkBorderArgb: 0xFF2D281E,
+    darkPrimaryArgb: 0xFFE5BD5B,
+    darkOnPrimaryArgb: 0xFF181204,
+    lightPrimaryArgb: 0xFFB45309,
+  ),
+  emerald(
+    key: 'emerald',
+    nameRu: 'Изумруд',
+    nameEn: 'Emerald',
+    previewArgb: 0xFF10B981,
+    darkBgArgb: 0xFF060D0B,
+    darkCardArgb: 0xFF0E1814,
+    darkElevatedArgb: 0xFF16241E,
+    darkBorderArgb: 0xFF21362D,
+    darkPrimaryArgb: 0xFF34D399,
+    darkOnPrimaryArgb: 0xFF041A12,
+    lightPrimaryArgb: 0xFF047857,
+  ),
+  violet(
+    key: 'violet',
+    nameRu: 'Аметист',
+    nameEn: 'Royal Violet',
+    previewArgb: 0xFF8B5CF6,
+    darkBgArgb: 0xFF0A0812,
+    darkCardArgb: 0xFF141122,
+    darkElevatedArgb: 0xFF1E1932,
+    darkBorderArgb: 0xFF2D264A,
+    darkPrimaryArgb: 0xFFA78BFA,
+    darkOnPrimaryArgb: 0xFF120729,
+    lightPrimaryArgb: 0xFF6D28D9,
+  );
+
+  const AppThemePreset({
+    required this.key,
+    required this.nameRu,
+    required this.nameEn,
+    required this.previewArgb,
+    required this.darkBgArgb,
+    required this.darkCardArgb,
+    required this.darkElevatedArgb,
+    required this.darkBorderArgb,
+    required this.darkPrimaryArgb,
+    required this.darkOnPrimaryArgb,
+    required this.lightPrimaryArgb,
+  });
+
+  final String key;
+  final String nameRu;
+  final String nameEn;
+  final int previewArgb;
+  final int darkBgArgb;
+  final int darkCardArgb;
+  final int darkElevatedArgb;
+  final int darkBorderArgb;
+  final int darkPrimaryArgb;
+  final int darkOnPrimaryArgb;
+  final int lightPrimaryArgb;
+
+  String localizedName({required bool isEn}) => isEn ? nameEn : nameRu;
+
+  static AppThemePreset fromKey(String? key) {
+    for (final preset in values) {
+      if (preset.key == key) return preset;
+    }
+    return AppThemePreset.obsidian;
+  }
+}
+
 abstract final class AppTheme {
   // Editorial Obsidian & Swiss Minimal finance palette
   static const Color seedColor = Color(0xFF0A7E75);
@@ -43,19 +160,26 @@ abstract final class AppTheme {
       isDark(context) ? warningDark : warningLight;
 
   static Color groupedSurface(BuildContext context) =>
-      isDark(context) ? obsidianCard : Colors.white;
+      isDark(context)
+          ? Theme.of(context).colorScheme.surface
+          : Colors.white;
 
   static Color secondaryGroupedSurface(BuildContext context) =>
-      isDark(context) ? obsidianElevated : const Color(0xFFF2F2F7);
+      isDark(context)
+          ? Theme.of(context).colorScheme.surfaceContainerHigh
+          : const Color(0xFFF2F2F7);
 
   static Color hairlineColor(BuildContext context) =>
-      isDark(context) ? obsidianBorder : Colors.black.withValues(alpha: 0.07);
+      isDark(context)
+          ? Theme.of(context).colorScheme.outlineVariant
+          : Colors.black.withValues(alpha: 0.07);
 
-  static ThemeData light() {
+  static ThemeData light([AppThemePreset preset = AppThemePreset.obsidian]) {
+    final lightPrimary = Color(preset.lightPrimaryArgb);
     final scheme = ColorScheme.fromSeed(
-      seedColor: seedColor,
+      seedColor: lightPrimary,
       brightness: Brightness.light,
-      primary: const Color(0xFF0A7E75),
+      primary: lightPrimary,
       secondary: appleBlueLight,
     );
     return _buildTheme(
@@ -67,27 +191,34 @@ abstract final class AppTheme {
     );
   }
 
-  static ThemeData dark() {
-    // Editorial Obsidian: disciplined monochrome chrome so card skins are the hero.
+  static ThemeData dark([AppThemePreset preset = AppThemePreset.obsidian]) {
+    final bg = Color(preset.darkBgArgb);
+    final card = Color(preset.darkCardArgb);
+    final elevated = Color(preset.darkElevatedArgb);
+    final border = Color(preset.darkBorderArgb);
+    final primary = Color(preset.darkPrimaryArgb);
+    final onPrimary = Color(preset.darkOnPrimaryArgb);
+
     final scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF64748B),
+      seedColor: primary,
       brightness: Brightness.dark,
-      primary: const Color(0xFFF4F5F7),
-      onPrimary: const Color(0xFF090A0D),
+      primary: primary,
+      onPrimary: onPrimary,
       secondary: const Color(0xFF94A3B8),
-      onSecondary: const Color(0xFF090A0D),
-      surface: obsidianCard,
+      onSecondary: bg,
+      surface: card,
+      surfaceContainerHigh: elevated,
       onSurface: const Color(0xFFF4F5F7),
       onSurfaceVariant: const Color(0xFF8A8F98),
-      outlineVariant: obsidianBorder,
+      outlineVariant: border,
       error: expenseDark,
     );
     return _buildTheme(
       scheme: scheme,
-      scaffoldBg: obsidianBg,
-      cardColor: obsidianCard,
-      hairline: obsidianBorder,
-      inputFill: obsidianElevated,
+      scaffoldBg: bg,
+      cardColor: card,
+      hairline: border,
+      inputFill: elevated,
     );
   }
 

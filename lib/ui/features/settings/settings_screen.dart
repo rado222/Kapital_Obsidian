@@ -29,6 +29,7 @@ class SettingsScreen extends ConsumerWidget {
     final theme = Theme.of(context);
     final localeCode = ref.watch(localeCodeProvider).value ?? 'ru';
     final themeMode = ref.watch(themeModeProvider);
+    final themePreset = ref.watch(themePresetProvider);
     final privacyHidden = ref.watch(privacyModeProvider);
     final appLockEnabled = ref.watch(appLockEnabledProvider).value ?? false;
     final cloudSyncState = ref.watch(cloudSyncControllerProvider);
@@ -125,6 +126,57 @@ class SettingsScreen extends ConsumerWidget {
                       selected: themeMode,
                       onChanged: (mode) =>
                           ref.read(themeModeProvider.notifier).setMode(mode),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          context.tr('Палитра интерфейса', 'Interface Palette'),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final preset in AppThemePreset.values)
+                              ChoiceChip(
+                                visualDensity: VisualDensity.compact,
+                                avatar: Container(
+                                  width: 14,
+                                  height: 14,
+                                  decoration: BoxDecoration(
+                                    color: Color(preset.previewArgb),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Colors.white.withValues(alpha: 0.5),
+                                      width: 1,
+                                    ),
+                                  ),
+                                ),
+                                label: Text(
+                                  preset.localizedName(isEn: context.isEn),
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                                selected: themePreset == preset,
+                                onSelected: (_) {
+                                  unawaited(HapticFeedback.selectionClick());
+                                  unawaited(
+                                    ref
+                                        .read(ledgerRepositoryProvider)
+                                        .setThemePresetCode(preset.key),
+                                  );
+                                },
+                              ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                   SwitchListTile(
@@ -632,8 +684,8 @@ class SettingsScreen extends ConsumerWidget {
                     const SizedBox(height: 2),
                     Text(
                       context.tr(
-                        'Локальное хранение • 15 скинов + PNG/GIF',
-                        'Offline-first ledger • 15 skins + PNG/GIF',
+                        'Локальное хранение • 33 стиля карт + PNG/GIF',
+                        'Offline-first ledger • 33 card styles + PNG/GIF',
                       ),
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,

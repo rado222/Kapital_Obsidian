@@ -106,6 +106,7 @@ class _KapitalAppState extends ConsumerState<KapitalApp>
   @override
   Widget build(BuildContext context) {
     final themeMode = ref.watch(themeModeProvider);
+    final themePreset = ref.watch(themePresetProvider);
     final appLocale = ref.watch(appLocaleProvider);
     final onboardingAsync = ref.watch(onboardingSeenProvider);
     final lockAsync = ref.watch(appLockEnabledProvider);
@@ -171,8 +172,8 @@ class _KapitalAppState extends ConsumerState<KapitalApp>
       debugShowCheckedModeBanner: false,
       scrollBehavior: const AppScrollBehavior(),
       themeMode: themeMode,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
+      theme: AppTheme.light(themePreset),
+      darkTheme: AppTheme.dark(themePreset),
       routerConfig: appRouter,
       locale: appLocale,
       supportedLocales: AppLocalizations.supportedLocales,

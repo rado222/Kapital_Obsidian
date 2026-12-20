@@ -189,8 +189,8 @@ class _HeroSkinPickerSheetState extends ConsumerState<_HeroSkinPickerSheet> {
                   const SizedBox(height: 14),
                   Text(
                     context.tr(
-                      'Встроенная коллекция (${CardSkinCatalog.all.length})',
-                      'Built-in Collection (${CardSkinCatalog.all.length})',
+                      'Популярные базовые стили (${CardSkinCatalog.basicStyles.length})',
+                      'Popular Banking & Metal (${CardSkinCatalog.basicStyles.length})',
                     ),
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
@@ -201,7 +201,7 @@ class _HeroSkinPickerSheetState extends ConsumerState<_HeroSkinPickerSheet> {
                   GridView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
-                    itemCount: CardSkinCatalog.all.length,
+                    itemCount: CardSkinCatalog.basicStyles.length,
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 3,
@@ -210,7 +210,46 @@ class _HeroSkinPickerSheetState extends ConsumerState<_HeroSkinPickerSheet> {
                       childAspectRatio: 1.25,
                     ),
                     itemBuilder: (context, index) {
-                      final skin = CardSkinCatalog.all[index];
+                      final skin = CardSkinCatalog.basicStyles[index];
+                      final isSelected = _selectedSkinId == skin.id;
+                      return _HeroSkinGridTile(
+                        skin: skin,
+                        selected: isSelected,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(() {
+                            _selectedSkinId = skin.id;
+                            _errorText = null;
+                          });
+                        },
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    context.tr(
+                      'Арт-коллекция (${CardSkinCatalog.artSkins.length})',
+                      'Art Collection (${CardSkinCatalog.artSkins.length})',
+                    ),
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: CardSkinCatalog.artSkins.length,
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 3,
+                      crossAxisSpacing: 8,
+                      mainAxisSpacing: 8,
+                      childAspectRatio: 1.25,
+                    ),
+                    itemBuilder: (context, index) {
+                      final skin = CardSkinCatalog.artSkins[index];
                       final isSelected = _selectedSkinId == skin.id;
                       return _HeroSkinGridTile(
                         skin: skin,
@@ -396,12 +435,42 @@ class _HeroSkinGridTile extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Image.asset(
-              skin.assetPath,
-              fit: BoxFit.cover,
-              alignment: Alignment.centerRight,
-              filterQuality: FilterQuality.medium,
-            ),
+            if (skin.isBasicStyle)
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: skin.gradientColorsArgb!.map(Color.new).toList(),
+                  ),
+                ),
+                child: skin.glowColorArgb != null
+                    ? Align(
+                        alignment: Alignment.topRight,
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: RadialGradient(
+                              colors: [
+                                Color(skin.glowColorArgb!)
+                                    .withValues(alpha: 0.42),
+                                Colors.transparent,
+                              ],
+                            ),
+                          ),
+                        ),
+                      )
+                    : null,
+              )
+            else
+              Image.asset(
+                skin.assetPath!,
+                fit: BoxFit.cover,
+                alignment: Alignment.centerRight,
+                filterQuality: FilterQuality.medium,
+              ),
             const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(

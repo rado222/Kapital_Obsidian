@@ -15,11 +15,15 @@ class BusinessTaxCard extends StatelessWidget {
     required this.summary,
     required this.privacyHidden,
     required this.onSelectTaxRateBps,
+    this.onExportPdf,
+    this.onExportCsv,
   });
 
   final BusinessTaxSummary summary;
   final bool privacyHidden;
   final ValueChanged<int> onSelectTaxRateBps;
+  final VoidCallback? onExportPdf;
+  final VoidCallback? onExportCsv;
 
   @override
   Widget build(BuildContext context) {
@@ -185,6 +189,49 @@ class BusinessTaxCard extends StatelessWidget {
                   ),
               ],
             ),
+            if (onExportPdf != null || onExportCsv != null) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  if (onExportPdf != null)
+                    Expanded(
+                      child: FilledButton.tonalIcon(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 36),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                        ),
+                        onPressed: () {
+                          unawaited(HapticFeedback.lightImpact());
+                          onExportPdf!();
+                        },
+                        icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
+                        label: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            context.tr('PDF для налоговой', 'Tax PDF Report'),
+                            maxLines: 1,
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (onExportPdf != null && onExportCsv != null)
+                    const SizedBox(width: 8),
+                  if (onExportCsv != null)
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 36),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                      ),
+                      onPressed: () {
+                        unawaited(HapticFeedback.lightImpact());
+                        onExportCsv!();
+                      },
+                      icon: const Icon(Icons.table_chart_outlined, size: 16),
+                      label: const Text('CSV'),
+                    ),
+                ],
+              ),
+            ],
           ],
         ),
       ),

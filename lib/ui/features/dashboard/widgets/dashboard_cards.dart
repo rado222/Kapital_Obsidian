@@ -57,7 +57,7 @@ class NetWorthHeroCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = AppTheme.isDark(context);
-    final hasArtwork = skin != null || customSkinPath != null;
+    final hasArtwork = customSkinPath != null || (skin?.assetPath != null);
     final isGif = CardSkinCatalog.isGifPath(customSkinPath ?? skin?.assetPath);
     return TactileGradientCard(
       borderRadius: 20,

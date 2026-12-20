@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +10,7 @@ import 'package:kapital/app/theme/app_theme.dart';
 import 'package:kapital/core/money/currency.dart';
 import 'package:kapital/core/money/money.dart';
 import 'package:kapital/domain/models/account.dart';
+import 'package:kapital/domain/models/business_tax_summary.dart';
 import 'package:kapital/domain/models/category.dart';
 import 'package:kapital/domain/models/client_appointment.dart';
 import 'package:kapital/domain/models/financial_transaction.dart';
@@ -22,6 +25,7 @@ import 'package:kapital/ui/features/analytics/widgets/business_tax_card.dart';
 import 'package:kapital/ui/features/analytics/widgets/cashflow_charts_card.dart';
 import 'package:kapital/ui/features/analytics/widgets/category_breakdown_card.dart';
 import 'package:kapital/ui/features/analytics/widgets/client_income_card.dart';
+import 'package:share_plus/share_plus.dart';
 
 enum _AnalyticsPurposeFilter { all, personal, business }
 
@@ -252,6 +256,32 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                       onSelectTaxRateBps: (bps) => ref
                           .read(ledgerRepositoryProvider)
                           .setBusinessTaxRateBps(bps),
+                      onExportPdf: () => unawaited(
+                        _exportBusinessReport(
+                          context,
+                          asPdf: true,
+                          selectedMonth: selectedMonth,
+                          baseCurrency: baseCurrency,
+                          taxSummary: businessTaxSummary,
+                          accountsMap: accountsMap,
+                          clientsMap: clientsMap,
+                          categoriesMap: categoriesMap,
+                          accountPurposes: accountPurposes,
+                        ),
+                      ),
+                      onExportCsv: () => unawaited(
+                        _exportBusinessReport(
+                          context,
+                          asPdf: false,
+                          selectedMonth: selectedMonth,
+                          baseCurrency: baseCurrency,
+                          taxSummary: businessTaxSummary,
+                          accountsMap: accountsMap,
+                          clientsMap: clientsMap,
+                          categoriesMap: categoriesMap,
+                          accountPurposes: accountPurposes,
+                        ),
+                      ),
                     ),
                   ],
                   const SizedBox(height: 12),
@@ -388,5 +418,105 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _exportBusinessReport(
+    BuildContext context, {
+    required bool asPdf,
+    required DateTime selectedMonth,
+    required Currency baseCurrency,
+    required BusinessTaxSummary taxSummary,
+    required Map<String, Account> accountsMap,
+    required Map<String, Client> clientsMap,
+    required Map<String, Category> categoriesMap,
+    required Map<String, AccountPurpose> accountPurposes,
+  }) async {
+    try {
+      final renderBox = context.findRenderObject() as RenderBox?;
+      final origin = renderBox != null
+          ? renderBox.localToGlobal(Offset.zero) & renderBox.size
+          : null;
+      final isEn = context.isEn;
+      final businessSummary = ref
+          .read(analyticsSummaryForPurposeProvider(AccountPurpose.business))
+          .value;
+      if (businessSummary == null) return;
+
+      final periodTxs =
+          ref.read(periodTransactionsProvider).value ??
+          const <FinancialTransaction>[];
+      final businessTxs = periodTxs.where((tx) {
+        if (tx.kind == TransactionKind.transfer) return false;
+        return (accountPurposes[tx.accountId] ?? AccountPurpose.personal) ==
+            AccountPurpose.business;
+      }).toList();
+
+      final exporter = ref.read(taxReportExportServiceProvider);
+      final stamp =
+          '${selectedMonth.year}-${selectedMonth.month.toString().padLeft(2, '0')}';
+
+      if (asPdf) {
+        final pdfBytes = await exporter.buildTaxReportPdfBytes(
+          periodMonth: selectedMonth,
+          baseCurrency: baseCurrency,
+          taxSummary: taxSummary,
+          businessSummary: businessSummary,
+          businessTransactions: businessTxs,
+          accountsMap: accountsMap,
+          clientsMap: clientsMap,
+          categoriesMap: categoriesMap,
+          isEn: isEn,
+        );
+        final file = await exporter.writeTempReportFile(
+          fileName: 'kapital_tax_report_$stamp.pdf',
+          bytes: pdfBytes,
+        );
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [XFile(file.path, mimeType: 'application/pdf')],
+            subject: isEn
+                ? 'Kapital Business Tax Report $stamp'
+                : 'Налоговый отчёт Капитал $stamp',
+            sharePositionOrigin: origin,
+          ),
+        );
+      } else {
+        final csv = exporter.buildTaxReportCsv(
+          periodMonth: selectedMonth,
+          taxSummary: taxSummary,
+          businessTransactions: businessTxs,
+          accountsMap: accountsMap,
+          clientsMap: clientsMap,
+          categoriesMap: categoriesMap,
+          isEn: isEn,
+        );
+        final file = await exporter.writeTempCsvFile(
+          fileName: 'kapital_tax_report_$stamp.csv',
+          csvContent: csv,
+        );
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [XFile(file.path, mimeType: 'text/csv')],
+            subject: isEn
+                ? 'Kapital Business CSV $stamp'
+                : 'Бизнес-таблица Капитал $stamp',
+            sharePositionOrigin: origin,
+          ),
+        );
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              context.tr(
+                'Не удалось сформировать отчёт',
+                'Could not export report',
+              ),
+            ),
+          ),
+        );
+      }
+    }
   }
 }
