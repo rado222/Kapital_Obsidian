@@ -423,7 +423,10 @@ class _ScheduleAppointmentSheetState
             if (_paidImmediately && accounts.isEmpty) ...[
               const SizedBox(height: 4),
               OutlinedButton.icon(
-                onPressed: () => showAccountEditorSheet(context),
+                onPressed: () => showAccountEditorSheet(
+                    context,
+                    initialPurpose: AccountPurpose.business,
+                  ),
                 icon: const Icon(Icons.add_card_rounded, size: 17),
                 label: Text(
                   context.tr(
