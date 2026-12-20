@@ -538,13 +538,33 @@ class DriftSettingsStore {
     if (transactions is List) {
       for (final item in transactions) {
         final transaction = _asMap(item);
-        if (transaction['kind'] == 'transfer' &&
-            (transaction['destination_account_id'] is! String ||
-                transaction['destination_currency_code'] is! String ||
-                _asInt(transaction['destination_amount_minor']) == null)) {
+        final kind = transaction['kind'];
+        if (kind != 'expense' && kind != 'income' && kind != 'transfer') {
+          throw const FormatException('Unknown transaction kind in backup.');
+        }
+        if ((_asInt(transaction['amount_minor']) ?? 0) <= 0) {
           throw const FormatException(
-            'A transfer is missing its destination account or amount.',
+            'Transaction amounts must be positive integers.',
           );
+        }
+        if (kind == 'transfer' &&
+            (transaction['destination_account_id'] is! String ||
+                (transaction['destination_account_id'] as String).trim().isEmpty ||
+                transaction['destination_currency_code'] is! String ||
+                (_asInt(transaction['destination_amount_minor']) ?? 0) <= 0)) {
+          throw const FormatException(
+            'A transfer is missing a valid destination account or amount.',
+          );
+        }
+      }
+    }
+
+    final exchangeRates = decoded['exchange_rates'];
+    if (exchangeRates is List) {
+      for (final item in exchangeRates) {
+        final row = _asMap(item);
+        if ((_asInt(row['rate_scaled']) ?? 0) <= 0) {
+          throw const FormatException('Exchange rates must be positive.');
         }
       }
     }
