@@ -30,9 +30,9 @@ Previously, the importer accepted only a basic app marker and two list checks, t
 
 **Location:** `android/app/build.gradle.kts`, `buildTypes.release.signingConfig`.
 
-The release build is explicitly configured with `signingConfigs.getByName("debug")`. This is not suitable for a production distribution because it does not establish a stable, privately controlled release signing identity.
+The audit branch removes the debug-key fallback. Release tasks now require a private keystore path, store password, key alias, and key password through environment variables; a release task fails closed when any value or the keystore file is missing. Pull requests run a debug APK build instead of a release build.
 
-**Recommendation:** configure a private release keystore via CI secrets or local untracked properties; fail release builds when signing configuration is absent. Never commit keystore files or passwords.
+**Remaining setup:** the repository owner must create and protect the private upload keystore, then add the four `KAPITAL_RELEASE_*` GitHub Actions secrets documented in `docs/ANDROID_RELEASE_SIGNING.md`. No keystore or password is committed to the repository. Until those secrets are configured, production Release APK creation is intentionally blocked.
 
 ### [Medium] Local financial database is not configured for encryption at rest
 
@@ -82,3 +82,11 @@ These changes separate reporting by the account used for the transaction; they d
 3. Move Android release signing to protected secrets.
 4. Decide and implement database-at-rest encryption if required by the product threat model.
 5. Run analyzer/build/test CI and verify behavior on devices.
+
+
+### Follow-up separation work
+- Added Personal / Business / All filters to the transaction journal. Income and expense operations follow their source account purpose; transfers between personal and business wallets appear in both ledger filters because they connect both sides. They remain transfers and are not counted as income or expense.
+- Added a confirmation dialog before changing an existing wallet's purpose. The dialog explains that all historical operations for that wallet will be reclassified in journal and analytics views; transaction records and balances are not modified.
+- Added an explicit notice on the budgets screen: budgets currently combine personal and business spending. Separate purpose-aware budgets are not yet implemented.
+- Added unit tests for personal/business transaction filtering, same-purpose transfers, cross-purpose transfers, and legacy accounts defaulting to Personal.
+- Added a GitHub Actions `pull_request` trigger. Each PR now runs `dart analyze`, `flutter test`, and a debug APK build. Signed Release APK builds run only after checks pass on non-PR events and require the repository signing secrets.
