@@ -15,7 +15,6 @@ import 'package:kapital/domain/models/client_appointment.dart';
 import 'package:kapital/domain/models/daily_task.dart';
 import 'package:kapital/domain/models/financial_transaction.dart';
 import 'package:kapital/domain/models/quick_note.dart';
-import 'package:kapital/domain/models/service_offering.dart';
 import 'package:kapital/domain/models/work_schedule.dart';
 import 'package:kapital/domain/repositories/ledger_repository.dart';
 import 'package:kapital/main.dart';
