@@ -133,6 +133,7 @@ abstract final class CardSkinCatalog {
   ];
 
   static const String customFilePrefix = 'file:';
+  static const String heroSkinKey = '__net_worth_hero__';
 
   static CardSkin? byId(String? id) {
     if (id == null || id.isEmpty || id.startsWith(customFilePrefix)) {
