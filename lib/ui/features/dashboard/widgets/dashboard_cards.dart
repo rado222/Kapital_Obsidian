@@ -13,6 +13,7 @@ import 'package:kapital/domain/models/financial_transaction.dart';
 import 'package:kapital/l10n/l10n_helpers.dart';
 import 'package:kapital/ui/core/apple_surfaces.dart';
 import 'package:kapital/ui/core/apple_time_picker.dart';
+import 'package:kapital/ui/core/pixel_fx.dart';
 import 'package:kapital/ui/core/tactile.dart';
 import 'package:kapital/ui/features/accounts/account_detail_sheet.dart';
 import 'package:kapital/ui/features/accounts/account_editor_sheet.dart';
@@ -38,6 +39,9 @@ class NetWorthHeroCard extends StatelessWidget {
     required this.summary,
     required this.privacyHidden,
     required this.onTogglePrivacy,
+    this.skin,
+    this.customSkinPath,
+    this.onCustomizeSkin,
     super.key,
   });
 
@@ -45,14 +49,21 @@ class NetWorthHeroCard extends StatelessWidget {
   final AnalyticsSummary summary;
   final bool privacyHidden;
   final VoidCallback onTogglePrivacy;
+  final CardSkin? skin;
+  final String? customSkinPath;
+  final VoidCallback? onCustomizeSkin;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = AppTheme.isDark(context);
+    final hasArtwork = skin != null || customSkinPath != null;
+    final isGif = CardSkinCatalog.isGifPath(customSkinPath ?? skin?.assetPath);
     return TactileGradientCard(
       borderRadius: 20,
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      skin: skin,
+      customSkinPath: customSkinPath,
       colors: isDark
           ? const [Color(0xFF151820), Color(0xFF0E1016)]
           : [
@@ -69,16 +80,53 @@ class NetWorthHeroCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  '${context.l10n.totalCapital} (${baseCurrency.code})',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: Colors.white.withValues(alpha: 0.85),
-                    fontWeight: FontWeight.w600,
-                  ),
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        '${context.l10n.totalCapital} (${baseCurrency.code})',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: Colors.white.withValues(alpha: 0.85),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    if (hasArtwork) ...[
+                      const SizedBox(width: 6),
+                      PixelFxCardBadge(isGif: isGif),
+                    ],
+                  ],
                 ),
               ),
+              if (onCustomizeSkin != null) ...[
+                Material(
+                  color: Colors.white.withValues(alpha: 0.15),
+                  shape: const CircleBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  child: IconButton(
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints:
+                        const BoxConstraints(minWidth: 30, minHeight: 30),
+                    tooltip: context.tr(
+                      'Скин общего капитала',
+                      'Total Capital Skin',
+                    ),
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      onCustomizeSkin!();
+                    },
+                    icon: Icon(
+                      Icons.palette_outlined,
+                      size: 16,
+                      color: Colors.white.withValues(alpha: 0.92),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
               Material(
                 color: Colors.white.withValues(alpha: 0.15),
                 shape: const CircleBorder(),
