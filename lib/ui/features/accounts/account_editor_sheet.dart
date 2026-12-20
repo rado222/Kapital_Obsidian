@@ -522,7 +522,10 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
       if (picked == null) return;
 
       final docsDir = await getApplicationDocumentsDirectory();
-      final skinsDir = Directory(p.join(docsDir.path, 'card_skins'));
+      CardSkinCatalog.setDocumentsDirPath(docsDir.path);
+      final skinsDir = Directory(
+        p.join(docsDir.path, CardSkinCatalog.customSkinsFolder),
+      );
       if (!skinsDir.existsSync()) {
         await skinsDir.create(recursive: true);
       }

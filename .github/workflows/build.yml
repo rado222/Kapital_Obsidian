@@ -46,7 +46,14 @@ jobs:
         run: flutter test --reporter expanded
 
       - name: Build debug APK
-        run: flutter build apk --debug
+        run: |
+          COMMIT_SHORT=$(git rev-parse --short HEAD)
+          flutter build apk --debug \
+            --build-name=1.2.0 \
+            --build-number=${{ github.run_number }} \
+            --dart-define=APP_VERSION=1.2.0 \
+            --dart-define=APP_BUILD_NUMBER=${{ github.run_number }} \
+            --dart-define=APP_COMMIT_SHA="$COMMIT_SHORT"
 
   build-android:
     name: Android APK (signed Release)
@@ -90,7 +97,14 @@ jobs:
           KAPITAL_RELEASE_STORE_PASSWORD: ${{ secrets.KAPITAL_RELEASE_STORE_PASSWORD }}
           KAPITAL_RELEASE_KEY_ALIAS: ${{ secrets.KAPITAL_RELEASE_KEY_ALIAS }}
           KAPITAL_RELEASE_KEY_PASSWORD: ${{ secrets.KAPITAL_RELEASE_KEY_PASSWORD }}
-        run: flutter build apk --release
+        run: |
+          COMMIT_SHORT=$(git rev-parse --short HEAD)
+          flutter build apk --release \
+            --build-name=1.2.0 \
+            --build-number=${{ github.run_number }} \
+            --dart-define=APP_VERSION=1.2.0 \
+            --dart-define=APP_BUILD_NUMBER=${{ github.run_number }} \
+            --dart-define=APP_COMMIT_SHA="$COMMIT_SHORT"
 
       - name: Prepare APK artifact
         run: cp build/app/outputs/flutter-apk/app-release.apk Kapital.apk
@@ -121,7 +135,14 @@ jobs:
         run: flutter pub get
 
       - name: Build unsigned iOS release
-        run: flutter build ios --release --no-codesign
+        run: |
+          COMMIT_SHORT=$(git rev-parse --short HEAD)
+          flutter build ios --release --no-codesign \
+            --build-name=1.2.0 \
+            --build-number=${{ github.run_number }} \
+            --dart-define=APP_VERSION=1.2.0 \
+            --dart-define=APP_BUILD_NUMBER=${{ github.run_number }} \
+            --dart-define=APP_COMMIT_SHA="$COMMIT_SHORT"
 
       - name: Package SideStore IPA
         run: |

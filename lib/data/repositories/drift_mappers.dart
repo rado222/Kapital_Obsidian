@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:drift/drift.dart';
 import 'package:kapital/core/money/currency.dart';
 import 'package:kapital/data/local/app_database.dart';
 import 'package:kapital/domain/models/account.dart';
@@ -24,6 +25,15 @@ Future<void> enqueueSyncOutbox(
   required Map<String, Object?> payload,
   required DateTime now,
 }) async {
+  // Coalesce repeated pending changes for the same entity so sync_outbox stays
+  // bounded by the number of modified entities rather than growing unboundedly.
+  await (db.delete(db.syncOutboxTable)
+        ..where(
+          (t) =>
+              t.entityTable.equals(entityTable) &
+              t.entityId.equals(entityId),
+        ))
+      .go();
   await db.into(db.syncOutboxTable).insert(
         SyncOutboxTableCompanion.insert(
           entityTable: entityTable,

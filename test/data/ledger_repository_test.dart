@@ -704,4 +704,76 @@ void main() {
     expect(purposesAfter[business.id], AccountPurpose.business);
     expect(purposesAfter[personal.id], isNull);
   });
+
+  test('inspects backup preview, rejects orphaned accounts, and normalizes legacy skin paths',
+      () async {
+    final acc = await repo.createAccount(
+      name: 'Основная',
+      type: AccountType.card,
+      currency: CurrencyCatalog.rub,
+      initialBalanceMinor: 500000,
+      iconKey: 'card',
+      colorArgb: 0xFF1E3A8A,
+    );
+    await repo.setAccountSkin(
+      acc.id,
+      'file:/var/mobile/Containers/Data/Application/OLD/Documents/card_skins/custom_1.jpg',
+    );
+    await repo.recordExpenseOrIncome(
+      kind: TransactionKind.expense,
+      accountId: acc.id,
+      categoryId: 'cat_exp_1',
+      amountMinor: 10000,
+      occurredAt: DateTime.utc(2026, 12, 20, 10),
+    );
+
+    final exportedRaw = await repo.exportLedgerJson();
+    final preview = repo.inspectLedgerJson(exportedRaw);
+    expect(preview.backupVersion, 2);
+    expect(preview.accountsCount, 1);
+    expect(preview.transactionsCount, 1);
+    expect(preview.exportedAt, isNotNull);
+    expect(preview.warnings, isEmpty);
+
+    // Export normalizes legacy absolute custom skin paths to portable relative form
+    final exportedJson = jsonDecode(exportedRaw) as Map<String, dynamic>;
+    final settings = exportedJson['settings'] as List<dynamic>;
+    final skinsEntry = settings.cast<Map<String, dynamic>>().firstWhere(
+          (s) => s['key'] == 'account_skins',
+        );
+    final skinsMap =
+        jsonDecode(skinsEntry['value'] as String) as Map<String, dynamic>;
+    expect(skinsMap[acc.id], 'file:card_skins/custom_1.jpg');
+
+    // Orphaned transaction account_id must be rejected
+    final orphanTxBackup = jsonDecode(exportedRaw) as Map<String, dynamic>;
+    final txs = orphanTxBackup['transactions'] as List<dynamic>;
+    (txs.first as Map<String, dynamic>)['account_id'] = 'missing_account_id';
+    expect(
+      () => repo.inspectLedgerJson(jsonEncode(orphanTxBackup)),
+      throwsFormatException,
+    );
+  });
+
+  test('coalesces repeated sync_outbox updates for the same entity and supports clearing',
+      () async {
+    final note = await repo.upsertQuickNote(
+      title: 'Черновик 1',
+      content: 'Первая версия',
+    );
+    final countAfterCreate = await repo.watchPendingSyncCount().first;
+
+    // Editing the same note 4 more times must not add duplicate outbox rows
+    for (var i = 2; i <= 5; i++) {
+      await repo.upsertQuickNote(
+        id: note.id,
+        title: 'Черновик $i',
+        content: 'Версия $i',
+      );
+    }
+    expect(await repo.watchPendingSyncCount().first, countAfterCreate);
+
+    await repo.clearPendingSyncOutbox();
+    expect(await repo.watchPendingSyncCount().first, 0);
+  });
 }

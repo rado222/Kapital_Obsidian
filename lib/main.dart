@@ -5,8 +5,10 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:kapital/app/di/providers.dart';
 import 'package:kapital/app/router/app_router.dart';
 import 'package:kapital/app/theme/app_theme.dart';
+import 'package:kapital/app/theme/card_skins.dart';
 import 'package:kapital/l10n/app_localizations.dart';
 import 'package:kapital/ui/features/onboarding/onboarding_screen.dart';
+import 'package:path_provider/path_provider.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -14,6 +16,12 @@ Future<void> main() async {
     initializeDateFormatting('ru_RU'),
     initializeDateFormatting('en_US'),
   ]);
+  try {
+    final docsDir = await getApplicationDocumentsDirectory();
+    CardSkinCatalog.setDocumentsDirPath(docsDir.path);
+  } catch (_) {
+    // Keep startup resilient if path_provider is unavailable in headless tests.
+  }
   runApp(const ProviderScope(child: KapitalApp()));
 }
 

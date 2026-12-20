@@ -1,11 +1,13 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
+import 'package:kapital/app/theme/card_skins.dart';
 import 'package:kapital/core/money/currency.dart';
 import 'package:kapital/core/money/exchange_rate.dart';
 import 'package:kapital/data/local/app_database.dart';
-import 'package:kapital/domain/models/client_appointment.dart';
 import 'package:kapital/domain/models/account.dart';
+import 'package:kapital/domain/models/backup_preview.dart';
+import 'package:kapital/domain/models/client_appointment.dart';
 import 'package:kapital/domain/models/work_schedule.dart';
 
 /// Handles settings, exchange rates, sync count, JSON export, and full data reset.
@@ -227,6 +229,10 @@ class DriftSettingsStore {
     final countExp = _db.syncOutboxTable.seq.count();
     final query = _db.selectOnly(_db.syncOutboxTable)..addColumns([countExp]);
     return query.watchSingle().map((row) => row.read(countExp) ?? 0);
+  }
+
+  Future<void> clearPendingSyncOutbox() async {
+    await _db.delete(_db.syncOutboxTable).go();
   }
 
   Future<void> upsertExchangeRate(ExchangeRate rate) async {
@@ -535,7 +541,9 @@ class DriftSettingsStore {
           .map(
             (s) => {
               'key': s.key,
-              'value': s.value,
+              'value': s.key == 'account_skins'
+                  ? _normalizeAccountSkinsSettingForExport(s.value)
+                  : s.value,
               'updated_at': s.updatedAt.toUtc().toIso8601String(),
             },
           )
@@ -545,10 +553,42 @@ class DriftSettingsStore {
     return const JsonEncoder.withIndent('  ').convert(snapshot);
   }
 
+  String _normalizeAccountSkinsSettingForExport(String rawValue) {
+    try {
+      final decoded = jsonDecode(rawValue);
+      if (decoded is! Map<Object?, Object?>) return rawValue;
+      final normalized = <String, String>{};
+      for (final entry in decoded.entries) {
+        if (entry.key is! String || entry.value is! String) continue;
+        final key = entry.key! as String;
+        final val = entry.value! as String;
+        if (val.startsWith(CardSkinCatalog.customFilePrefix)) {
+          final rawPath = val.substring(CardSkinCatalog.customFilePrefix.length);
+          normalized[key] = CardSkinCatalog.encodeCustomFilePath(rawPath);
+        } else {
+          normalized[key] = val;
+        }
+      }
+      return jsonEncode(normalized);
+    } catch (_) {
+      return rawValue;
+    }
+  }
+
   static const int _maxBackupCharacters = 25 * 1024 * 1024;
   static const int _maxBackupRowsPerCollection = 100000;
 
-  void _validateBackupDocument(dynamic decoded) {
+  /// Validates a backup JSON string without modifying the database and returns
+  /// a structured preview with counts and any non-fatal integrity warnings.
+  BackupPreview inspectLedgerJson(String jsonString) {
+    if (jsonString.length > _maxBackupCharacters) {
+      throw const FormatException('Backup file is too large to import.');
+    }
+    final decoded = jsonDecode(jsonString);
+    return _validateBackupDocument(decoded);
+  }
+
+  BackupPreview _validateBackupDocument(dynamic decoded) {
     if (decoded is! Map<String, dynamic> || decoded['app'] != 'Kapital') {
       throw const FormatException('Not a valid Kapital backup JSON snapshot.');
     }
@@ -585,14 +625,14 @@ class DriftSettingsStore {
       }
     }
 
-    _validateBackupRows(
+    final accountIds = _validateBackupRows(
       decoded['accounts'],
       'accounts',
       stringFields: const ['id', 'name', 'type', 'currency_code'],
       integerFields: const ['cached_balance_minor'],
       uniqueField: 'id',
     );
-    _validateBackupRows(
+    final categoryIds = _validateBackupRows(
       decoded['categories'],
       'categories',
       stringFields: const ['id', 'name', 'kind'],
@@ -605,7 +645,7 @@ class DriftSettingsStore {
       integerFields: const ['limit_amount_minor'],
       uniqueField: 'id',
     );
-    _validateBackupRows(
+    final clientIds = _validateBackupRows(
       decoded['clients'],
       'clients',
       stringFields: const ['id', 'name'],
@@ -651,6 +691,10 @@ class DriftSettingsStore {
       uniqueField: 'key',
     );
 
+    final warnings = <String>[];
+    var missingTxCategories = 0;
+    var missingAppointmentClients = 0;
+
     final transactions = decoded['transactions'];
     if (transactions is List) {
       for (final item in transactions) {
@@ -664,14 +708,50 @@ class DriftSettingsStore {
             'Transaction amounts must be positive integers.',
           );
         }
-        if (kind == 'transfer' &&
-            (transaction['destination_account_id'] is! String ||
-                (transaction['destination_account_id'] as String).trim().isEmpty ||
-                transaction['destination_currency_code'] is! String ||
-                (_asInt(transaction['destination_amount_minor']) ?? 0) <= 0)) {
-          throw const FormatException(
-            'A transfer is missing a valid destination account or amount.',
+        final sourceAccountId = transaction['account_id'] as String;
+        if (accountIds.isNotEmpty && !accountIds.contains(sourceAccountId)) {
+          throw FormatException(
+            'Transaction references missing account "$sourceAccountId".',
           );
+        }
+        if (kind == 'transfer') {
+          final destId = transaction['destination_account_id'];
+          if (destId is! String ||
+              destId.trim().isEmpty ||
+              transaction['destination_currency_code'] is! String ||
+              (_asInt(transaction['destination_amount_minor']) ?? 0) <= 0) {
+            throw const FormatException(
+              'A transfer is missing a valid destination account or amount.',
+            );
+          }
+          if (destId == sourceAccountId) {
+            throw const FormatException(
+              'Transfer source and destination accounts cannot be identical.',
+            );
+          }
+          if (accountIds.isNotEmpty && !accountIds.contains(destId)) {
+            throw FormatException(
+              'Transfer references missing destination account "$destId".',
+            );
+          }
+        }
+        final categoryId = transaction['category_id'] as String?;
+        if (categoryId != null &&
+            categoryId.isNotEmpty &&
+            categoryIds.isNotEmpty &&
+            !categoryIds.contains(categoryId)) {
+          missingTxCategories++;
+        }
+      }
+    }
+
+    final appointments = decoded['appointments'];
+    if (appointments is List && clientIds.isNotEmpty) {
+      for (final item in appointments) {
+        final appointment = _asMap(item);
+        final clientId = appointment['client_id'] as String?;
+        if (clientId != null && !clientIds.contains(clientId)) {
+          missingAppointmentClients++;
         }
       }
     }
@@ -685,21 +765,53 @@ class DriftSettingsStore {
         }
       }
     }
+
+    if (missingTxCategories > 0) {
+      warnings.add(
+        'Unmapped categories on $missingTxCategories transaction(s)',
+      );
+    }
+    if (missingAppointmentClients > 0) {
+      warnings.add(
+        'Archived/deleted client referenced by $missingAppointmentClients appointment(s)',
+      );
+    }
+
+    DateTime? exportedAt;
+    final rawExportedAt = decoded['exported_at'];
+    if (rawExportedAt is String) {
+      exportedAt = DateTime.tryParse(rawExportedAt);
+    }
+
+    return BackupPreview(
+      backupVersion: version,
+      accountsCount: (decoded['accounts'] as List<dynamic>?)?.length ?? 0,
+      transactionsCount:
+          (decoded['transactions'] as List<dynamic>?)?.length ?? 0,
+      clientsCount: (decoded['clients'] as List<dynamic>?)?.length ?? 0,
+      appointmentsCount:
+          (decoded['appointments'] as List<dynamic>?)?.length ?? 0,
+      tasksCount: (decoded['daily_tasks'] as List<dynamic>?)?.length ?? 0,
+      notesCount: (decoded['quick_notes'] as List<dynamic>?)?.length ?? 0,
+      budgetsCount: (decoded['budgets'] as List<dynamic>?)?.length ?? 0,
+      exportedAt: exportedAt,
+      warnings: List<String>.unmodifiable(warnings),
+    );
   }
 
-  void _validateBackupRows(
+  Set<String> _validateBackupRows(
     dynamic rawRows,
     String collection, {
     List<String> stringFields = const [],
     List<String> integerFields = const [],
     String? uniqueField,
   }) {
-    if (rawRows == null) return;
+    final seen = <String>{};
+    if (rawRows == null) return seen;
     if (rawRows is! List) {
       throw FormatException('Backup collection "$collection" must be a list.');
     }
 
-    final seen = <String>{};
     for (var index = 0; index < rawRows.length; index++) {
       final item = rawRows[index];
       if (item is! Map) {
@@ -732,6 +844,7 @@ class DriftSettingsStore {
         }
       }
     }
+    return seen;
   }
 
   Future<void> importLedgerJson(String jsonString) async {

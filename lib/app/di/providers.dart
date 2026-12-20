@@ -6,9 +6,11 @@ import 'package:kapital/core/money/currency.dart';
 import 'package:kapital/core/money/exchange_rate.dart';
 import 'package:kapital/core/money/money.dart';
 import 'package:kapital/data/local/app_database.dart';
+import 'package:kapital/data/local/backup_file_service.dart';
 import 'package:kapital/data/repositories/drift_ledger_repository.dart';
 import 'package:kapital/domain/models/account.dart';
 import 'package:kapital/domain/models/analytics_summary.dart';
+import 'package:kapital/domain/models/backup_preview.dart';
 import 'package:kapital/domain/models/budget.dart';
 import 'package:kapital/domain/models/category.dart';
 import 'package:kapital/domain/models/client_appointment.dart';
@@ -27,6 +29,15 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
 
 final ledgerRepositoryProvider = Provider<LedgerRepository>((ref) {
   return DriftLedgerRepository(ref.watch(appDatabaseProvider));
+});
+
+final backupFileServiceProvider = Provider<BackupFileService>((ref) {
+  return BackupFileService();
+});
+
+final preRestoreBackupInfoProvider =
+    FutureProvider<PreRestoreBackupInfo?>((ref) {
+  return ref.watch(backupFileServiceProvider).getPreRestoreBackupInfo();
 });
 
 final baseCurrencyProvider = StreamProvider<Currency>((ref) {
