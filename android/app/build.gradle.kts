@@ -1,3 +1,10 @@
+plugins {
+    id("com.android.application")
+    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    id("dev.flutter.flutter-gradle-plugin")
+}
+
+
 val releaseKeystorePath = System.getenv("KAPITAL_RELEASE_KEYSTORE_PATH")
 val releaseStorePassword = System.getenv("KAPITAL_RELEASE_STORE_PASSWORD")
 val releaseKeyAlias = System.getenv("KAPITAL_RELEASE_KEY_ALIAS")
@@ -7,12 +14,6 @@ val hasReleaseSigning = releaseKeystoreFile?.isFile == true &&
     !releaseStorePassword.isNullOrBlank() &&
     !releaseKeyAlias.isNullOrBlank() &&
     !releaseKeyPassword.isNullOrBlank()
-
-plugins {
-    id("com.android.application")
-    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
-    id("dev.flutter.flutter-gradle-plugin")
-}
 
 android {
     namespace = "app.kapital.kapital"
