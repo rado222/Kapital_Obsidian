@@ -12,10 +12,12 @@ import 'package:kapital/app/theme/app_theme.dart';
 import 'package:kapital/core/config/app_build_info.dart';
 import 'package:kapital/core/money/currency.dart';
 import 'package:kapital/domain/models/backup_preview.dart';
+import 'package:kapital/domain/models/cloud_sync_state.dart';
 import 'package:kapital/l10n/l10n_helpers.dart';
 import 'package:kapital/ui/core/apple_surfaces.dart';
 import 'package:kapital/ui/core/currency_switcher_sheet.dart';
 import 'package:kapital/ui/core/kapital_logo.dart';
+import 'package:kapital/ui/features/settings/cloud_sync_sheet.dart';
 import 'package:share_plus/share_plus.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -28,6 +30,8 @@ class SettingsScreen extends ConsumerWidget {
     final localeCode = ref.watch(localeCodeProvider).value ?? 'ru';
     final themeMode = ref.watch(themeModeProvider);
     final privacyHidden = ref.watch(privacyModeProvider);
+    final appLockEnabled = ref.watch(appLockEnabledProvider).value ?? false;
+    final cloudSyncState = ref.watch(cloudSyncControllerProvider);
     final baseCurrency =
         ref.watch(baseCurrencyProvider).value ?? CurrencyCatalog.rub;
     final reminderMinutes =
@@ -149,6 +153,64 @@ class SettingsScreen extends ConsumerWidget {
                     onChanged: (v) {
                       HapticFeedback.selectionClick();
                       ref.read(privacyModeProvider.notifier).setHidden(v);
+                    },
+                  ),
+                  SwitchListTile(
+                    secondary: SquircleBadge(
+                      size: 32,
+                      radius: 9,
+                      color: const Color(0xFF0F766E),
+                      child: Icon(
+                        appLockEnabled
+                            ? Icons.fingerprint_rounded
+                            : Icons.lock_open_rounded,
+                        size: 17,
+                        color: const Color(0xFF0F766E),
+                      ),
+                    ),
+                    title: Text(
+                      context.tr(
+                        'Блокировка входа (Face ID / Отпечаток)',
+                        'App Lock (Face ID / Fingerprint)',
+                      ),
+                    ),
+                    subtitle: Text(
+                      context.tr(
+                        'Запрашивать биометрию или PIN-код при открытии',
+                        'Require biometrics or device passcode on launch',
+                      ),
+                    ),
+                    value: appLockEnabled,
+                    onChanged: (enable) async {
+                      unawaited(HapticFeedback.selectionClick());
+                      if (enable) {
+                        final lockService = ref.read(appLockServiceProvider);
+                        final supported = await lockService.isDeviceSupported();
+                        if (!context.mounted) return;
+                        if (!supported) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                context.tr(
+                                  'На этом устройстве не настроены биометрия или PIN-код',
+                                  'Biometrics or device passcode is not set up on this device',
+                                ),
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+                        final ok = await lockService.authenticate(
+                          localizedReason: context.tr(
+                            'Подтвердите включение блокировки входа в Капитал',
+                            'Verify your identity to enable Kapital App Lock',
+                          ),
+                        );
+                        if (!ok || !context.mounted) return;
+                      }
+                      await ref
+                          .read(ledgerRepositoryProvider)
+                          .setAppLockEnabled(enabled: enable);
                     },
                   ),
                   ListTile(
@@ -347,6 +409,45 @@ class SettingsScreen extends ConsumerWidget {
               InsetGroupedSection(
                 header: context.tr('Данные и резервная копия', 'Data & Backup'),
                 children: [
+                  ListTile(
+                    leading: SquircleBadge(
+                      size: 32,
+                      radius: 9,
+                      color: cloudSyncState.isConnected
+                          ? AppTheme.incomeColor(context)
+                          : const Color(0xFF7C3AED),
+                      child: Icon(
+                        cloudSyncState.status == CloudSyncStatus.conflict
+                            ? Icons.warning_amber_rounded
+                            : cloudSyncState.isConnected
+                                ? Icons.cloud_done_rounded
+                                : Icons.cloud_sync_rounded,
+                        size: 17,
+                        color: cloudSyncState.isConnected
+                            ? AppTheme.incomeColor(context)
+                            : const Color(0xFF7C3AED),
+                      ),
+                    ),
+                    title: Text(
+                      context.tr(
+                        'Облачная синхронизация (Android ↔ iPhone)',
+                        'Cloud Sync (Android ↔ iPhone)',
+                      ),
+                    ),
+                    subtitle: Text(
+                      cloudSyncState.isConnected
+                          ? context.tr(
+                              'Подключено: ${cloudSyncState.session!.email} • rev #${cloudSyncState.session!.lastRevision}',
+                              'Connected: ${cloudSyncState.session!.email} • rev #${cloudSyncState.session!.lastRevision}',
+                            )
+                          : context.tr(
+                              'Подключить Supabase для автосинка между телефонами',
+                              'Connect Supabase for automatic cross-device sync',
+                            ),
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded, size: 19),
+                    onTap: () => showCloudSyncSheet(context),
+                  ),
                   ListTile(
                     leading: SquircleBadge(
                       size: 32,

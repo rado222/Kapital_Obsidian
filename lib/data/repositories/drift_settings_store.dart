@@ -74,6 +74,13 @@ class DriftSettingsStore {
     return query.watchSingleOrNull().map((row) => row?.value == 'true');
   }
 
+  Stream<bool> watchAppLockEnabled() {
+    final query = _db.select(_db.appSettingsTable)
+      ..where((t) => t.key.equals('app_lock_enabled'));
+
+    return query.watchSingleOrNull().map((row) => row?.value == 'true');
+  }
+
   Stream<Map<String, String>> watchAccountSkins() {
     final query = _db.select(_db.appSettingsTable)
       ..where((t) => t.key.equals('account_skins'));
@@ -343,6 +350,9 @@ class DriftSettingsStore {
 
   Future<void> setPrivacyMode({required bool hidden}) =>
       _putSetting('privacy_mode', hidden ? 'true' : 'false');
+
+  Future<void> setAppLockEnabled({required bool enabled}) =>
+      _putSetting('app_lock_enabled', enabled ? 'true' : 'false');
 
   Future<void> setAccountSkin(String accountId, String? skinId) async {
     await _db.transaction(() async {
@@ -619,6 +629,7 @@ class DriftSettingsStore {
           )
           .toList(),
       'settings': settings
+          .where((s) => s.key != 'app_lock_enabled')
           .map(
             (s) => {
               'key': s.key,

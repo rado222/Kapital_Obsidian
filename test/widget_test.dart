@@ -173,6 +173,9 @@ class _FakeSettingsRepo implements LedgerRepository {
   Stream<int> watchAppointmentReminderMinutes() => Stream.value(0);
 
   @override
+  Stream<bool> watchAppLockEnabled() => Stream.value(false);
+
+  @override
   Future<void> setBudgetScope(String budgetId, BudgetScope scope) async {}
 
   @override
@@ -180,6 +183,9 @@ class _FakeSettingsRepo implements LedgerRepository {
 
   @override
   Future<void> setAppointmentReminderMinutes(int minutes) async {}
+
+  @override
+  Future<void> setAppLockEnabled({required bool enabled}) async {}
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

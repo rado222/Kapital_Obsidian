@@ -243,6 +243,7 @@ class AppDatabase extends _$AppDatabase {
                   setup: (rawDb) {
                     rawDb.execute('PRAGMA journal_mode = WAL;');
                     rawDb.execute('PRAGMA synchronous = NORMAL;');
+                    rawDb.execute('PRAGMA foreign_keys = ON;');
                   },
                 ),
               ),

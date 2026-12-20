@@ -35,6 +35,8 @@
 	</array>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Доступ к фото нужен для загрузки кастомных обложек и GIF на ваши банковские карты.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Face ID используется для защиты доступа к вашим финансам и базе клиентов.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

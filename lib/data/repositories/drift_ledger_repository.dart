@@ -122,6 +122,9 @@ class DriftLedgerRepository implements LedgerRepository {
   Stream<bool> watchPrivacyMode() => _settings.watchPrivacyMode();
 
   @override
+  Stream<bool> watchAppLockEnabled() => _settings.watchAppLockEnabled();
+
+  @override
   Stream<Map<String, String>> watchAccountSkins() =>
       _settings.watchAccountSkins();
 
@@ -430,6 +433,10 @@ class DriftLedgerRepository implements LedgerRepository {
   @override
   Future<void> setPrivacyMode({required bool hidden}) =>
       _settings.setPrivacyMode(hidden: hidden);
+
+  @override
+  Future<void> setAppLockEnabled({required bool enabled}) =>
+      _settings.setAppLockEnabled(enabled: enabled);
 
   @override
   Future<void> setAccountSkin(String accountId, String? skinId) =>
