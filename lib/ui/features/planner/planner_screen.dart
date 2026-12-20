@@ -15,6 +15,7 @@ import 'package:kapital/ui/core/apple_surfaces.dart';
 import 'package:kapital/ui/core/tactile.dart';
 import 'package:kapital/ui/features/dashboard/widgets/dashboard_cards.dart';
 import 'package:kapital/ui/features/planner/planner_modals.dart';
+import 'package:kapital/ui/features/planner/sheets/free_slots_sheet.dart';
 import 'package:kapital/ui/features/planner/widgets/compact_calendar_card.dart';
 import 'package:kapital/ui/features/planner/widgets/timeline_cards.dart';
 
@@ -456,6 +457,30 @@ class _DayActionsBanner extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 6),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 34),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                ),
+                onPressed: () => showFreeSlotsSheet(
+                  context,
+                  startDate: selectedDate,
+                ),
+                icon: const Icon(Icons.event_available_rounded, size: 16),
+                label: Text(
+                  context.tr(
+                    'Скопировать свободные окна',
+                    'Share Available Slots',
+                  ),
+                ),
+              ),
             ),
           ],
         ),

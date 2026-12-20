@@ -6,6 +6,7 @@ import 'package:kapital/core/money/currency.dart';
 import 'package:kapital/data/local/app_database.dart';
 import 'package:kapital/data/repositories/drift_ledger_repository.dart';
 import 'package:kapital/domain/models/account.dart';
+import 'package:kapital/domain/models/business_tax_summary.dart';
 import 'package:kapital/domain/models/client_appointment.dart';
 import 'package:kapital/domain/models/financial_transaction.dart';
 import 'package:kapital/domain/models/quick_note.dart';
@@ -775,5 +776,30 @@ void main() {
 
     await repo.clearPendingSyncOutbox();
     expect(await repo.watchPendingSyncCount().first, 0);
+  });
+
+  test('persists budget scopes, tax rate, and reminder minutes across backup restore',
+      () async {
+    final budget = await repo.upsertBudget(
+      limitAmountMinor: 250000,
+      currency: CurrencyCatalog.rub,
+    );
+    await repo.setBudgetScope(budget.id, BudgetScope.business);
+    await repo.setBusinessTaxRateBps(600);
+    await repo.setAppointmentReminderMinutes(60);
+
+    expect((await repo.watchBudgetScopes().first)[budget.id], BudgetScope.business);
+    expect(await repo.watchBusinessTaxRateBps().first, 600);
+    expect(await repo.watchAppointmentReminderMinutes().first, 60);
+
+    final backup = await repo.exportLedgerJson();
+    await repo.resetAllData();
+    expect(await repo.watchBusinessTaxRateBps().first, 400);
+    expect(await repo.watchAppointmentReminderMinutes().first, 0);
+
+    await repo.importLedgerJson(backup);
+    expect((await repo.watchBudgetScopes().first)[budget.id], BudgetScope.business);
+    expect(await repo.watchBusinessTaxRateBps().first, 600);
+    expect(await repo.watchAppointmentReminderMinutes().first, 60);
   });
 }

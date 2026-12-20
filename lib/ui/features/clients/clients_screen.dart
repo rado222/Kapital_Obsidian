@@ -13,6 +13,7 @@ import 'package:kapital/domain/models/client_appointment.dart';
 import 'package:kapital/l10n/l10n_helpers.dart';
 import 'package:kapital/ui/core/apple_surfaces.dart';
 import 'package:kapital/ui/core/apple_time_picker.dart';
+import 'package:kapital/ui/core/client_contact_actions.dart';
 import 'package:kapital/ui/core/currency_switcher_sheet.dart';
 import 'package:kapital/ui/core/tactile.dart';
 import 'package:kapital/ui/features/dashboard/widgets/dashboard_cards.dart';
@@ -42,8 +43,13 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
     final now = DateTime.now();
 
     var totalFromAllClients = Money.zero(baseCurrency);
+    var dormantCount = 0;
     for (final s in stats) {
       totalFromAllClients += s.totalRevenueInBase;
+      final last = s.lastVisitAt;
+      if (last != null && now.difference(last).inDays >= 21) {
+        dormantCount++;
+      }
     }
 
     final filtered = stats.where((s) {
@@ -185,7 +191,12 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
                     ),
                     (
                       value: _ClientFilter.dormant,
-                      label: context.tr('Давно не были', '21d+ away'),
+                      label: dormantCount > 0
+                          ? context.tr(
+                              'Давно не были ($dormantCount)',
+                              '21d+ away ($dormantCount)',
+                            )
+                          : context.tr('Давно не были', '21d+ away'),
                       icon: null,
                     ),
                   ],
@@ -511,6 +522,10 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
+                ClientContactActionBar(contactText: stat.client.phone),
+                if (stat.client.phone != null &&
+                    stat.client.phone!.trim().isNotEmpty)
+                  const SizedBox(height: 10),
                 FilledButton.icon(
                   onPressed: () {
                     Navigator.of(sheetCtx).pop();

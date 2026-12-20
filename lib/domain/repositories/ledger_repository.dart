@@ -3,6 +3,7 @@ import 'package:kapital/core/money/exchange_rate.dart';
 import 'package:kapital/domain/models/account.dart';
 import 'package:kapital/domain/models/backup_preview.dart';
 import 'package:kapital/domain/models/budget.dart';
+import 'package:kapital/domain/models/business_tax_summary.dart';
 import 'package:kapital/domain/models/category.dart';
 import 'package:kapital/domain/models/client_appointment.dart';
 import 'package:kapital/domain/models/daily_task.dart';
@@ -29,6 +30,9 @@ abstract interface class LedgerRepository {
   });
   Stream<List<ServiceOffering>> watchServices();
   Stream<Map<String, AccountPurpose>> watchAccountPurposes();
+  Stream<Map<String, BudgetScope>> watchBudgetScopes();
+  Stream<int> watchBusinessTaxRateBps();
+  Stream<int> watchAppointmentReminderMinutes();
   Stream<List<DailyTask>> watchDailyTasks({
     DateTime? from,
     DateTime? toExclusive,
@@ -66,6 +70,9 @@ abstract interface class LedgerRepository {
 
   Future<void> setAccountArchived(String accountId, {required bool archived});
   Future<void> setAccountPurpose(String accountId, AccountPurpose purpose);
+  Future<void> setBudgetScope(String budgetId, BudgetScope scope);
+  Future<void> setBusinessTaxRateBps(int rateBps);
+  Future<void> setAppointmentReminderMinutes(int minutes);
 
   Future<Category> createCategory({
     required String name,

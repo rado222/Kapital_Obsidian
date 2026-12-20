@@ -6,6 +6,7 @@ import 'package:kapital/app/di/providers.dart';
 import 'package:kapital/app/theme/app_theme.dart';
 import 'package:kapital/core/money/currency.dart';
 import 'package:kapital/core/money/money.dart';
+import 'package:kapital/domain/models/business_tax_summary.dart';
 import 'package:kapital/domain/models/category.dart';
 import 'package:kapital/l10n/l10n_helpers.dart';
 import 'package:kapital/ui/core/apple_surfaces.dart';
@@ -19,6 +20,8 @@ class BudgetsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final summaryAsync = ref.watch(analyticsSummaryProvider);
+    final budgetScopes =
+        ref.watch(budgetScopesProvider).value ?? const <String, BudgetScope>{};
     final themeMode = ref.watch(themeModeProvider);
     final privacyHidden = ref.watch(privacyModeProvider);
     final theme = Theme.of(context);
@@ -52,15 +55,15 @@ class BudgetsScreen extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Icon(
-                          Icons.info_outline_rounded,
+                          Icons.tune_rounded,
                           color: theme.colorScheme.primary,
                         ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             context.tr(
-                              'Важно: сейчас бюджеты общие для всех счетов. Личные и бизнес-расходы учитываются вместе; отдельные бюджеты для бизнеса и личных финансов пока не поддерживаются.',
-                              'Note: budgets currently apply to all accounts together. Personal and business expenses are combined; separate budgets for business and personal finances are not supported yet.',
+                              'Каждый лимит можно привязать ко всем счетам, только к личным или только к бизнес-счетам — аналитика учтёт выбранную область автоматически.',
+                              'Each budget can track all accounts, personal accounts only, or business accounts only — analytics calculates each scope automatically.',
                             ),
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
@@ -126,21 +129,63 @@ class BudgetsScreen extends ConsumerWidget {
                                   ),
                                   const SizedBox(width: 10),
                                   Expanded(
-                                    child: Text(
-                                      status.category == null
-                                          ? context.tr(
-                                              'Общий месячный бюджет',
-                                              'Overall Monthly Budget',
-                                            )
-                                          : localizedCategoryName(
-                                              context,
-                                              status.category!,
-                                            ),
-                                      style:
-                                          theme.textTheme.titleMedium?.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                      ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          status.category == null
+                                              ? context.tr(
+                                                  'Общий месячный бюджет',
+                                                  'Overall Monthly Budget',
+                                                )
+                                              : localizedCategoryName(
+                                                  context,
+                                                  status.category!,
+                                                ),
+                                          style: theme.textTheme.titleMedium
+                                              ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          _scopeLabel(
+                                            context,
+                                            budgetScopes[status.budget.id] ??
+                                                BudgetScope.all,
+                                          ),
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                            color: theme.colorScheme.primary,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ],
                                     ),
+                                  ),
+                                  PopupMenuButton<BudgetScope>(
+                                    tooltip: context.tr(
+                                      'Изменить область',
+                                      'Change scope',
+                                    ),
+                                    icon: const Icon(
+                                      Icons.filter_list_rounded,
+                                      size: 18,
+                                    ),
+                                    onSelected: (scope) => ref
+                                        .read(ledgerRepositoryProvider)
+                                        .setBudgetScope(
+                                          status.budget.id,
+                                          scope,
+                                        ),
+                                    itemBuilder: (menuCtx) => [
+                                      for (final s in BudgetScope.values)
+                                        PopupMenuItem<BudgetScope>(
+                                          value: s,
+                                          child: Text(_scopeLabel(menuCtx, s)),
+                                        ),
+                                    ],
                                   ),
                                   IconButton(
                                     tooltip: context.tr(
@@ -327,6 +372,7 @@ class BudgetsScreen extends ConsumerWidget {
             .toList();
     var selectedCurrency =
         ref.read(baseCurrencyProvider).value ?? CurrencyCatalog.rub;
+    var selectedScope = BudgetScope.all;
     String? selectedCategoryId;
 
     await showModalBottomSheet<void>(
@@ -354,6 +400,26 @@ class BudgetsScreen extends ConsumerWidget {
                     ),
               ),
               const SizedBox(height: 14),
+              SegmentedButton<BudgetScope>(
+                segments: [
+                  ButtonSegment<BudgetScope>(
+                    value: BudgetScope.all,
+                    label: Text(context.tr('Все', 'All')),
+                  ),
+                  ButtonSegment<BudgetScope>(
+                    value: BudgetScope.personal,
+                    label: Text(context.tr('Личное', 'Personal')),
+                  ),
+                  ButtonSegment<BudgetScope>(
+                    value: BudgetScope.business,
+                    label: Text(context.tr('Бизнес', 'Business')),
+                  ),
+                ],
+                selected: {selectedScope},
+                onSelectionChanged: (selection) =>
+                    setModalState(() => selectedScope = selection.first),
+              ),
+              const SizedBox(height: 12),
               DropdownButtonFormField<String?>(
                 initialValue: selectedCategoryId,
                 decoration: InputDecoration(
@@ -426,11 +492,15 @@ class BudgetsScreen extends ConsumerWidget {
                   final parsed =
                       Money.tryParse(amountCtrl.text, selectedCurrency);
                   if (parsed == null || parsed.minorUnits <= 0) return;
-                  await ref.read(ledgerRepositoryProvider).upsertBudget(
-                        limitAmountMinor: parsed.minorUnits,
-                        currency: selectedCurrency,
-                        categoryId: selectedCategoryId,
-                      );
+                  final saved =
+                      await ref.read(ledgerRepositoryProvider).upsertBudget(
+                            limitAmountMinor: parsed.minorUnits,
+                            currency: selectedCurrency,
+                            categoryId: selectedCategoryId,
+                          );
+                  await ref
+                      .read(ledgerRepositoryProvider)
+                      .setBudgetScope(saved.id, selectedScope);
                   if (sheetContext.mounted) Navigator.of(sheetContext).pop();
                 },
                 child: Padding(
@@ -443,5 +513,13 @@ class BudgetsScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  String _scopeLabel(BuildContext context, BudgetScope scope) {
+    return switch (scope) {
+      BudgetScope.all => context.tr('Все счета', 'All accounts'),
+      BudgetScope.personal => context.tr('Только личные', 'Personal only'),
+      BudgetScope.business => context.tr('Только бизнес', 'Business only'),
+    };
   }
 }
