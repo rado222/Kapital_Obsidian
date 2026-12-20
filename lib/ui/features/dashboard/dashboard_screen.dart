@@ -7,6 +7,7 @@ import 'package:kapital/app/di/providers.dart';
 import 'package:kapital/app/theme/app_theme.dart';
 import 'package:kapital/app/theme/card_skins.dart';
 import 'package:kapital/core/money/currency.dart';
+import 'package:kapital/core/money/money.dart';
 import 'package:kapital/domain/models/account.dart';
 import 'package:kapital/domain/models/category.dart';
 import 'package:kapital/domain/models/client_appointment.dart';
@@ -21,6 +22,7 @@ import 'package:kapital/ui/core/kapital_logo.dart';
 import 'package:kapital/ui/core/tactile.dart';
 import 'package:kapital/ui/core/transaction_tile.dart';
 import 'package:kapital/ui/features/dashboard/widgets/dashboard_cards.dart';
+import 'package:kapital/ui/features/dashboard/widgets/account_purpose_summary_card.dart';
 import 'package:kapital/ui/features/dashboard/widgets/hero_skin_picker_sheet.dart';
 import 'package:kapital/ui/features/dashboard/widgets/quick_notes_card.dart';
 
@@ -63,6 +65,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final privacyHidden = ref.watch(privacyModeProvider);
     final accountSkins =
         ref.watch(accountSkinsProvider).value ?? const <String, String>{};
+    final accountPurposes =
+        ref.watch(accountPurposesProvider).value ?? const <String, AccountPurpose>{};
     final heroSkinRaw = accountSkins[CardSkinCatalog.heroSkinKey];
     final theme = Theme.of(context);
 
@@ -92,6 +96,44 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final nextUpcomingText = nextUpcomingAppt == null
         ? null
         : '${clientsMap[nextUpcomingAppt.clientId]?.name ?? context.tr('Клиент', 'Client')} • ${FriendlyTime.formatDateTime(context, nextUpcomingAppt.scheduledAt)}';
+
+    var personalBalance = Money.zero(baseCurrency);
+    var businessBalance = Money.zero(baseCurrency);
+    for (final account in accounts) {
+      if (!account.includeInTotal) continue;
+      final converted = rateTable.convert(account.balance, baseCurrency);
+      if ((accountPurposes[account.id] ?? AccountPurpose.personal) ==
+          AccountPurpose.business) {
+        businessBalance += converted;
+      } else {
+        personalBalance += converted;
+      }
+    }
+
+    var personalIncome = Money.zero(baseCurrency);
+    var personalExpense = Money.zero(baseCurrency);
+    var businessIncome = Money.zero(baseCurrency);
+    var businessExpense = Money.zero(baseCurrency);
+    for (final transaction in recentTx) {
+      if (transaction.kind == TransactionKind.transfer) continue;
+      final converted = rateTable.convert(transaction.amount, baseCurrency);
+      final isBusiness =
+          (accountPurposes[transaction.accountId] ?? AccountPurpose.personal) ==
+              AccountPurpose.business;
+      if (isBusiness) {
+        if (transaction.kind == TransactionKind.income) {
+          businessIncome += converted;
+        } else {
+          businessExpense += converted;
+        }
+      } else {
+        if (transaction.kind == TransactionKind.income) {
+          personalIncome += converted;
+        } else {
+          personalExpense += converted;
+        }
+      }
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -185,6 +227,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     ),
                   ],
                   const SizedBox(height: 10),
+                  AccountPurposeSummaryCard(
+                    monthLabel: monthLabel,
+                    personalBalance: personalBalance,
+                    businessBalance: businessBalance,
+                    personalIncome: personalIncome,
+                    personalExpense: personalExpense,
+                    businessIncome: businessIncome,
+                    businessExpense: businessExpense,
+                    privacyHidden: privacyHidden,
+                  ),
+                  const SizedBox(height: 8),
                   PeriodCashflowCard(
                     monthLabel: monthLabel,
                     selectedMonth: selectedMonth,
