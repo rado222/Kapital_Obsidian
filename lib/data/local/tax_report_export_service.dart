@@ -124,7 +124,7 @@ class TaxReportExportService {
                       isEn
                           ? 'KAPITAL PRO — BUSINESS & TAX REPORT'
                           : 'КАПИТАЛ PRO — НАЛОГОВЫЙ ОТЧЁТ (НПД)',
-                      style: pw.TextStyle(
+                      style: const pw.TextStyle(
                         fontSize: 13,
                         fontWeight: pw.FontWeight.bold,
                         color: PdfColors.white,
@@ -155,7 +155,7 @@ class TaxReportExportService {
                     isEn
                         ? 'Tax ${taxSummary.formattedRatePercent}'
                         : 'Ставка НПД ${taxSummary.formattedRatePercent}',
-                    style: pw.TextStyle(
+                    style: const pw.TextStyle(
                       fontSize: 9.5,
                       fontWeight: pw.FontWeight.bold,
                       color: PdfColors.white,
@@ -207,13 +207,13 @@ class TaxReportExportService {
             pw.SizedBox(height: 16),
             pw.Text(
               isEn ? 'Business Accounts Summary' : 'Сводка по бизнес-счетам',
-              style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold),
+              style: const pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold),
             ),
             pw.SizedBox(height: 6),
             pw.TableHelper.fromTextArray(
               border: pw.TableBorder.all(color: borderGray, width: 0.5),
               headerDecoration: const pw.BoxDecoration(color: softGray),
-              headerStyle: pw.TextStyle(
+              headerStyle: const pw.TextStyle(
                 fontSize: 9,
                 fontWeight: pw.FontWeight.bold,
               ),
@@ -241,7 +241,7 @@ class TaxReportExportService {
             isEn
                 ? 'Income Ledger (${incomeTxs.length})'
                 : 'Реестр доходов для налоговой (${incomeTxs.length})',
-            style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold),
+            style: const pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold),
           ),
           pw.SizedBox(height: 6),
           if (incomeTxs.isEmpty)
@@ -255,7 +255,7 @@ class TaxReportExportService {
             pw.TableHelper.fromTextArray(
               border: pw.TableBorder.all(color: borderGray, width: 0.5),
               headerDecoration: const pw.BoxDecoration(color: softGray),
-              headerStyle: pw.TextStyle(
+              headerStyle: const pw.TextStyle(
                 fontSize: 9,
                 fontWeight: pw.FontWeight.bold,
               ),
@@ -281,7 +281,7 @@ class TaxReportExportService {
             isEn
                 ? 'Business Expenses (${expenseTxs.length})'
                 : 'Реестр рабочих расходов (${expenseTxs.length})',
-            style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold),
+            style: const pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold),
           ),
           pw.SizedBox(height: 6),
           if (expenseTxs.isEmpty)
@@ -295,7 +295,7 @@ class TaxReportExportService {
             pw.TableHelper.fromTextArray(
               border: pw.TableBorder.all(color: borderGray, width: 0.5),
               headerDecoration: const pw.BoxDecoration(color: softGray),
-              headerStyle: pw.TextStyle(
+              headerStyle: const pw.TextStyle(
                 fontSize: 9,
                 fontWeight: pw.FontWeight.bold,
               ),
