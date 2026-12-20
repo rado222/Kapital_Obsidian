@@ -20,7 +20,7 @@ abstract final class AppBuildInfo {
 
   /// Human-readable version label shown in Settings.
   static String get displayVersion {
-    final base = 'v$versionName (build #$buildNumber)';
+    const base = 'v$versionName (build #$buildNumber)';
     if (commitShort.isEmpty) return base;
     return '$base • $commitShort';
   }
