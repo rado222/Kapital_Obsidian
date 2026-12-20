@@ -495,6 +495,80 @@ final analyticsSummaryProvider = Provider<AsyncValue<AnalyticsSummary>>((ref) {
   return AsyncValue.data(summary);
 });
 
+/// Recomputes analytics for only the accounts assigned to one purpose.
+final analyticsSummaryForPurposeProvider =
+    Provider.family<AsyncValue<AnalyticsSummary>, AccountPurpose>((ref, purpose) {
+  final baseCurrAsync = ref.watch(baseCurrencyProvider);
+  final accountsAsync = ref.watch(accountsProvider);
+  final categoriesAsync = ref.watch(categoriesProvider);
+  final periodTxAsync = ref.watch(periodTransactionsProvider);
+  final purposesAsync = ref.watch(accountPurposesProvider);
+  final budgetsAsync = ref.watch(budgetsProvider);
+  final clientsAsync = ref.watch(clientsProvider);
+  final syncCountAsync = ref.watch(pendingSyncCountProvider);
+  final rateTable = ref.watch(exchangeRateTableProvider);
+  final month = ref.watch(selectedMonthProvider);
+
+  for (final asyncValue in [
+    baseCurrAsync,
+    accountsAsync,
+    categoriesAsync,
+    periodTxAsync,
+    purposesAsync,
+    budgetsAsync,
+  ]) {
+    if (asyncValue.hasError) {
+      return AsyncValue.error(asyncValue.error!, asyncValue.stackTrace!);
+    }
+  }
+
+  final baseCurrency = baseCurrAsync.value;
+  final accounts = accountsAsync.value;
+  final categories = categoriesAsync.value;
+  final periodTx = periodTxAsync.value;
+  final purposes = purposesAsync.value;
+  if (baseCurrency == null ||
+      accounts == null ||
+      categories == null ||
+      periodTx == null ||
+      purposes == null) {
+    return const AsyncValue.loading();
+  }
+
+  final scopedAccounts = accounts.where((account) {
+    return (purposes[account.id] ?? AccountPurpose.personal) == purpose;
+  }).toList();
+  final scopedIds = scopedAccounts.map((account) => account.id).toSet();
+  final scopedTransactions = periodTx.where((transaction) {
+    if (transaction.kind == TransactionKind.transfer) {
+      final destinationId = transaction.destinationAccountId;
+      return destinationId != null &&
+          scopedIds.contains(transaction.accountId) &&
+          scopedIds.contains(destinationId);
+    }
+    return scopedIds.contains(transaction.accountId);
+  }).toList();
+
+  final start = DateTime(month.year, month.month, 1);
+  final end = DateTime(month.year, month.month + 1, 0);
+  final summary = _computeAnalytics.execute(
+    baseCurrency: baseCurrency,
+    rateTable: rateTable,
+    accounts: scopedAccounts,
+    categories: categories,
+    periodTransactions: scopedTransactions,
+    // Existing budgets are category-wide rather than account-purpose specific.
+    // Hide them in scoped views instead of presenting misleading mixed totals.
+    budgets: const [],
+    periodStart: start,
+    periodEnd: end,
+    pendingSyncCount: syncCountAsync.value ?? 0,
+    clients: clientsAsync.value ?? const <Client>[],
+  );
+
+  return AsyncValue.data(summary);
+});
+
 final allTimeClientIncomeProvider = Provider<ClientIncomeBreakdown>((ref) {
   final baseCurrency =
       ref.watch(baseCurrencyProvider).value ?? CurrencyCatalog.rub;
