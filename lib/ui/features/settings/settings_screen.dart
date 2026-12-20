@@ -270,6 +270,41 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                     trailing: FilledButton.tonal(
                       onPressed: () async {
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (dialogCtx) => AlertDialog(
+                            icon: const Icon(Icons.warning_amber_rounded),
+                            title: Text(
+                              dialogCtx.tr(
+                                'Резервная копия содержит личные данные',
+                                'Backup contains sensitive data',
+                              ),
+                            ),
+                            content: Text(
+                              dialogCtx.tr(
+                                'В копию попадут балансы, операции, контакты клиентов и заметки. Буфер обмена может быть доступен другим приложениям или синхронизироваться между устройствами. Продолжить?',
+                                'The backup includes balances, transactions, client contacts, and notes. Clipboard contents may be accessible to other apps or synced across devices. Continue?',
+                              ),
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () =>
+                                    Navigator.of(dialogCtx).pop(false),
+                                child: Text(
+                                  dialogCtx.tr('Отмена', 'Cancel'),
+                                ),
+                              ),
+                              FilledButton(
+                                onPressed: () =>
+                                    Navigator.of(dialogCtx).pop(true),
+                                child: Text(
+                                  dialogCtx.tr('Скопировать', 'Copy'),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirmed != true || !context.mounted) return;
                         final jsonStr = await ref
                             .read(ledgerRepositoryProvider)
                             .exportLedgerJson();
