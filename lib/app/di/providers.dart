@@ -93,6 +93,10 @@ final clientsProvider = StreamProvider<List<Client>>((ref) {
   return ref.watch(ledgerRepositoryProvider).watchClients();
 });
 
+final servicesProvider = StreamProvider<List<ServiceOffering>>((ref) {
+  return ref.watch(ledgerRepositoryProvider).watchServices();
+});
+
 final quickNotesProvider = StreamProvider<List<QuickNote>>((ref) {
   return ref.watch(ledgerRepositoryProvider).watchQuickNotes();
 });
