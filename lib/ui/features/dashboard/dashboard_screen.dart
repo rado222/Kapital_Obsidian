@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:kapital/app/di/providers.dart';
 import 'package:kapital/app/theme/app_theme.dart';
+import 'package:kapital/app/theme/card_skins.dart';
 import 'package:kapital/core/money/currency.dart';
 import 'package:kapital/domain/models/account.dart';
 import 'package:kapital/domain/models/category.dart';
@@ -20,6 +21,7 @@ import 'package:kapital/ui/core/kapital_logo.dart';
 import 'package:kapital/ui/core/tactile.dart';
 import 'package:kapital/ui/core/transaction_tile.dart';
 import 'package:kapital/ui/features/dashboard/widgets/dashboard_cards.dart';
+import 'package:kapital/ui/features/dashboard/widgets/hero_skin_picker_sheet.dart';
 import 'package:kapital/ui/features/dashboard/widgets/quick_notes_card.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
@@ -61,6 +63,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final privacyHidden = ref.watch(privacyModeProvider);
     final accountSkins =
         ref.watch(accountSkinsProvider).value ?? const <String, String>{};
+    final heroSkinRaw = accountSkins[CardSkinCatalog.heroSkinKey];
     final theme = Theme.of(context);
 
     final accountsMap = {for (final a in allAccounts) a.id: a};
@@ -141,6 +144,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     baseCurrency: baseCurrency,
                     summary: summary,
                     privacyHidden: privacyHidden,
+                    skin: CardSkinCatalog.byId(heroSkinRaw),
+                    customSkinPath: CardSkinCatalog.customFilePath(heroSkinRaw),
+                    onCustomizeSkin: () => showHeroSkinPickerSheet(
+                      context,
+                      baseCurrency: baseCurrency,
+                      summary: summary,
+                      privacyHidden: privacyHidden,
+                      currentSkinId: heroSkinRaw,
+                    ),
                     onTogglePrivacy: () =>
                         ref.read(privacyModeProvider.notifier).toggle(),
                   ),
