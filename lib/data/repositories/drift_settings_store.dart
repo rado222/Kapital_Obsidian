@@ -428,8 +428,181 @@ class DriftSettingsStore {
     return const JsonEncoder.withIndent('  ').convert(snapshot);
   }
 
+  static const int _maxBackupCharacters = 25 * 1024 * 1024;
+  static const int _maxBackupRowsPerCollection = 100000;
+
+  void _validateBackupDocument(dynamic decoded) {
+    if (decoded is! Map<String, dynamic> || decoded['app'] != 'Kapital') {
+      throw const FormatException('Not a valid Kapital backup JSON snapshot.');
+    }
+
+    final versionValue = decoded['backup_version'];
+    final version = versionValue ?? 1;
+    if (version is! int || version < 1 || version > 2) {
+      throw const FormatException('Unsupported Kapital backup version.');
+    }
+
+    const collections = [
+      'accounts',
+      'categories',
+      'budgets',
+      'clients',
+      'appointments',
+      'daily_tasks',
+      'quick_notes',
+      'transactions',
+      'exchange_rates',
+      'settings',
+    ];
+    for (final name in collections) {
+      if (version >= 2 && !decoded.containsKey(name)) {
+        throw FormatException('Backup is missing the "$name" collection.');
+      }
+      final rows = decoded[name];
+      if (rows == null && version == 1) continue;
+      if (rows is! List) {
+        throw FormatException('Backup collection "$name" must be a list.');
+      }
+      if (rows.length > _maxBackupRowsPerCollection) {
+        throw FormatException('Backup collection "$name" is too large.');
+      }
+    }
+
+    _validateBackupRows(
+      decoded['accounts'],
+      'accounts',
+      stringFields: const ['id', 'name', 'type', 'currency_code'],
+      integerFields: const ['cached_balance_minor'],
+      uniqueField: 'id',
+    );
+    _validateBackupRows(
+      decoded['categories'],
+      'categories',
+      stringFields: const ['id', 'name', 'kind'],
+      uniqueField: 'id',
+    );
+    _validateBackupRows(
+      decoded['budgets'],
+      'budgets',
+      stringFields: const ['id', 'currency_code'],
+      integerFields: const ['limit_amount_minor'],
+      uniqueField: 'id',
+    );
+    _validateBackupRows(
+      decoded['clients'],
+      'clients',
+      stringFields: const ['id', 'name'],
+      uniqueField: 'id',
+    );
+    _validateBackupRows(
+      decoded['appointments'],
+      'appointments',
+      stringFields: const ['id', 'client_id', 'service_title', 'currency_code'],
+      integerFields: const ['price_minor'],
+      uniqueField: 'id',
+    );
+    _validateBackupRows(
+      decoded['daily_tasks'],
+      'daily_tasks',
+      stringFields: const ['id', 'title'],
+      uniqueField: 'id',
+    );
+    _validateBackupRows(
+      decoded['quick_notes'],
+      'quick_notes',
+      stringFields: const ['id'],
+      uniqueField: 'id',
+    );
+    _validateBackupRows(
+      decoded['transactions'],
+      'transactions',
+      stringFields: const ['id', 'kind', 'account_id', 'currency_code'],
+      integerFields: const ['amount_minor'],
+      uniqueField: 'id',
+    );
+    _validateBackupRows(
+      decoded['exchange_rates'],
+      'exchange_rates',
+      stringFields: const ['pair_key', 'base_code', 'quote_code'],
+      integerFields: const ['rate_scaled'],
+      uniqueField: 'pair_key',
+    );
+    _validateBackupRows(
+      decoded['settings'],
+      'settings',
+      stringFields: const ['key', 'value'],
+      uniqueField: 'key',
+    );
+
+    final transactions = decoded['transactions'];
+    if (transactions is List) {
+      for (final item in transactions) {
+        final transaction = _asMap(item);
+        if (transaction['kind'] == 'transfer' &&
+            (transaction['destination_account_id'] is! String ||
+                transaction['destination_currency_code'] is! String ||
+                _asInt(transaction['destination_amount_minor']) == null)) {
+          throw const FormatException(
+            'A transfer is missing its destination account or amount.',
+          );
+        }
+      }
+    }
+  }
+
+  void _validateBackupRows(
+    dynamic rawRows,
+    String collection, {
+    List<String> stringFields = const [],
+    List<String> integerFields = const [],
+    String? uniqueField,
+  }) {
+    if (rawRows == null) return;
+    if (rawRows is! List) {
+      throw FormatException('Backup collection "$collection" must be a list.');
+    }
+
+    final seen = <String>{};
+    for (var index = 0; index < rawRows.length; index++) {
+      final item = rawRows[index];
+      if (item is! Map) {
+        throw FormatException(
+          'Invalid record at $collection[$index]: expected an object.',
+        );
+      }
+      final row = _asMap(item);
+      for (final field in stringFields) {
+        final value = row[field];
+        if (value is! String || value.trim().isEmpty) {
+          throw FormatException(
+            'Invalid $collection[$index].$field: expected a non-empty string.',
+          );
+        }
+      }
+      for (final field in integerFields) {
+        if (_asInt(row[field]) == null) {
+          throw FormatException(
+            'Invalid $collection[$index].$field: expected an integer.',
+          );
+        }
+      }
+      if (uniqueField != null) {
+        final value = row[uniqueField] as String;
+        if (!seen.add(value)) {
+          throw FormatException(
+            'Duplicate "$uniqueField" in backup collection "$collection".',
+          );
+        }
+      }
+    }
+  }
+
   Future<void> importLedgerJson(String jsonString) async {
+    if (jsonString.length > _maxBackupCharacters) {
+      throw const FormatException('Backup file is too large to import.');
+    }
     final decoded = jsonDecode(jsonString);
+    _validateBackupDocument(decoded);
     if (decoded is! Map<String, dynamic> || decoded['app'] != 'Kapital') {
       throw const FormatException('Not a valid Kapital backup JSON snapshot.');
     }
