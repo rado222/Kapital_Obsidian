@@ -49,6 +49,11 @@ final accountSkinsProvider = StreamProvider<Map<String, String>>((ref) {
   return ref.watch(ledgerRepositoryProvider).watchAccountSkins();
 });
 
+final accountPurposesProvider =
+    StreamProvider<Map<String, AccountPurpose>>((ref) {
+  return ref.watch(ledgerRepositoryProvider).watchAccountPurposes();
+});
+
 final onboardingSeenProvider = StreamProvider<bool>((ref) {
   return ref.watch(ledgerRepositoryProvider).watchOnboardingSeen();
 });
