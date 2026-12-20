@@ -76,6 +76,9 @@ class DriftLedgerRepository implements LedgerRepository {
       );
 
   @override
+  Stream<List<ServiceOffering>> watchServices() => _settings.watchServices();
+
+  @override
   Stream<List<DailyTask>> watchDailyTasks({
     DateTime? from,
     DateTime? toExclusive,
@@ -261,6 +264,14 @@ class DriftLedgerRepository implements LedgerRepository {
 
   @override
   Future<void> deleteClient(String clientId) => _crm.deleteClient(clientId);
+
+  @override
+  Future<void> upsertService(ServiceOffering service) =>
+      _settings.upsertService(service);
+
+  @override
+  Future<void> deleteService(String serviceId) =>
+      _settings.deleteService(serviceId);
 
   @override
   Future<ClientAppointment> scheduleAppointment({
