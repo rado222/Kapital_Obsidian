@@ -19,6 +19,7 @@ import 'package:path_provider/path_provider.dart';
 Future<void> showAccountEditorSheet(
   BuildContext context, {
   Account? existing,
+  AccountPurpose initialPurpose = AccountPurpose.personal,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -26,14 +27,22 @@ Future<void> showAccountEditorSheet(
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (_) => AccountEditorSheet(existing: existing),
+    builder: (_) => AccountEditorSheet(
+      existing: existing,
+      initialPurpose: initialPurpose,
+    ),
   );
 }
 
 class AccountEditorSheet extends ConsumerStatefulWidget {
-  const AccountEditorSheet({this.existing, super.key});
+  const AccountEditorSheet({
+    this.existing,
+    this.initialPurpose = AccountPurpose.personal,
+    super.key,
+  });
 
   final Account? existing;
+  final AccountPurpose initialPurpose;
 
   @override
   ConsumerState<AccountEditorSheet> createState() => _AccountEditorSheetState();
@@ -75,7 +84,7 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
     final purposes =
         ref.read(accountPurposesProvider).value ?? const <String, AccountPurpose>{};
     _purpose = acc == null
-        ? AccountPurpose.personal
+        ? widget.initialPurpose
         : (purposes[acc.id] ?? AccountPurpose.personal);
     _colorArgb = acc?.colorArgb ?? AppIcons.paletteColors.first;
     _includeInTotal = acc?.includeInTotal ?? true;
