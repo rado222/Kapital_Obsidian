@@ -42,6 +42,9 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
         ? ref.watch(analyticsSummaryProvider)
         : ref.watch(analyticsSummaryForPurposeProvider(_selectedPurpose!));
     final allTimeClients = ref.watch(allTimeClientIncomeProvider);
+    final selectedAllTimeClients = _selectedPurpose == null
+        ? allTimeClients
+        : ref.watch(allTimeClientIncomeForPurposeProvider(_selectedPurpose!));
     final periodScheduled = ref.watch(periodScheduledRevenueProvider);
     final allTimeScheduled = ref.watch(allTimeScheduledRevenueProvider);
     final prevTotals = ref.watch(previousMonthTotalsProvider);
@@ -139,22 +142,21 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
               final activeTotal = _showIncomeBreakdown
                   ? summary.periodIncome
                   : summary.periodExpense;
-              final useAllTimeClients =
-                  _selectedPurpose == null && _clientPeriodAllTime;
+              final useAllTimeClients = _clientPeriodAllTime;
               final activeClientShares = useAllTimeClients
-                  ? allTimeClients.clients
+                  ? selectedAllTimeClients.clients
                   : summary.incomeByClient;
               final activeClientTotal = useAllTimeClients
-                  ? allTimeClients.clientTotal
+                  ? selectedAllTimeClients.clientTotal
                   : summary.clientIncomeTotal;
               final activeOtherIncome = useAllTimeClients
-                  ? allTimeClients.otherTotal
+                  ? selectedAllTimeClients.otherTotal
                   : summary.otherIncomeTotal;
               final activeTotalIncome = useAllTimeClients
-                  ? allTimeClients.totalIncome
+                  ? selectedAllTimeClients.totalIncome
                   : summary.periodIncome;
               final activeIncomeTxs = useAllTimeClients
-                  ? allTimeClients.incomeTransactions
+                  ? selectedAllTimeClients.incomeTransactions
                   : summary.periodIncomeTransactions;
               final activeScheduled = useAllTimeClients
                   ? allTimeScheduled
