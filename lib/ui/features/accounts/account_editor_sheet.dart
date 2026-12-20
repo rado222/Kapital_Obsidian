@@ -577,7 +577,7 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
 
     var purposeToSave = _purpose;
     if (_isEdit) {
-      final currentPurposes = ref.read(accountPurposesProvider).value ??
+      final currentPurposes =
           await ref.read(accountPurposesProvider.future);
       if (!mounted) return;
       final previousPurpose =
@@ -586,29 +586,29 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
         purposeToSave = previousPurpose;
       }
       if (purposeToSave != previousPurpose) {
+        final dialogTitle = context.tr(
+          'Изменить назначение счёта?',
+          'Change account purpose?',
+        );
+        final dialogMessage = context.tr(
+          'Все операции по этому счёту будут относиться к новому разделу. Личная и бизнес-аналитика, а также фильтр журнала операций изменятся. Сами операции и баланс не изменятся.',
+          'All transactions in this wallet will move to the new section. Personal/business analytics and the transaction ledger filter will change. The transactions and balance themselves will not change.',
+        );
+        final cancelLabel = context.tr('Отмена', 'Cancel');
+        final moveLabel = context.tr('Перенести историю', 'Move history');
         final confirmed = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
-            title: Text(
-              context.tr(
-                'Изменить назначение счёта?',
-                'Change account purpose?',
-              ),
-            ),
-            content: Text(
-              context.tr(
-                'Все операции по этому счёту будут относиться к новому разделу. Личная и бизнес-аналитика, а также фильтр журнала операций изменятся. Сами операции и баланс не изменятся.',
-                'All transactions in this wallet will move to the new section. Personal/business analytics and the transaction ledger filter will change. The transactions and balance themselves will not change.',
-              ),
-            ),
+            title: Text(dialogTitle),
+            content: Text(dialogMessage),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: Text(context.tr('Отмена', 'Cancel')),
+                child: Text(cancelLabel),
               ),
               FilledButton(
                 onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: Text(context.tr('Перенести историю', 'Move history')),
+                child: Text(moveLabel),
               ),
             ],
           ),
