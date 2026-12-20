@@ -6,8 +6,10 @@ import 'package:kapital/core/money/currency.dart';
 import 'package:kapital/core/money/exchange_rate.dart';
 import 'package:kapital/core/money/money.dart';
 import 'package:kapital/data/local/app_database.dart';
+import 'package:kapital/data/local/app_lock_service.dart';
 import 'package:kapital/data/local/appointment_reminder_service.dart';
 import 'package:kapital/data/local/backup_file_service.dart';
+import 'package:kapital/data/remote/cloud_sync_service.dart';
 import 'package:kapital/data/repositories/drift_ledger_repository.dart';
 import 'package:kapital/domain/models/account.dart';
 import 'package:kapital/domain/models/analytics_summary.dart';
@@ -16,6 +18,7 @@ import 'package:kapital/domain/models/budget.dart';
 import 'package:kapital/domain/models/business_tax_summary.dart';
 import 'package:kapital/domain/models/category.dart';
 import 'package:kapital/domain/models/client_appointment.dart';
+import 'package:kapital/domain/models/cloud_sync_state.dart';
 import 'package:kapital/domain/models/daily_task.dart';
 import 'package:kapital/domain/models/financial_transaction.dart';
 import 'package:kapital/domain/models/quick_note.dart';
@@ -42,6 +45,17 @@ final appointmentReminderServiceProvider =
   return AppointmentReminderService();
 });
 
+final appLockServiceProvider = Provider<AppLockService>((ref) {
+  return AppLockService();
+});
+
+final cloudSyncServiceProvider = Provider<CloudSyncService>((ref) {
+  return CloudSyncService(
+    repository: ref.watch(ledgerRepositoryProvider),
+    backupFileService: ref.watch(backupFileServiceProvider),
+  );
+});
+
 final preRestoreBackupInfoProvider =
     FutureProvider<PreRestoreBackupInfo?>((ref) {
   return ref.watch(backupFileServiceProvider).getPreRestoreBackupInfo();
@@ -61,6 +75,10 @@ final themeModeCodeProvider = StreamProvider<String>((ref) {
 
 final privacyModeSettingProvider = StreamProvider<bool>((ref) {
   return ref.watch(ledgerRepositoryProvider).watchPrivacyMode();
+});
+
+final appLockEnabledProvider = StreamProvider<bool>((ref) {
+  return ref.watch(ledgerRepositoryProvider).watchAppLockEnabled();
 });
 
 final accountSkinsProvider = StreamProvider<Map<String, String>>((ref) {
@@ -722,3 +740,128 @@ final allTimeScheduledRevenueProvider =
     count: upcoming.length,
   );
 });
+
+class CloudSyncNotifier extends Notifier<CloudSyncState> {
+  Timer? _debounceTimer;
+  bool _busy = false;
+
+  @override
+  CloudSyncState build() {
+    ref.onDispose(() {
+      _debounceTimer?.cancel();
+    });
+    unawaited(Future<void>.microtask(_restoreSession));
+    return const CloudSyncState.disconnected();
+  }
+
+  Future<void> _restoreSession() async {
+    try {
+      final session = await ref.read(cloudSyncServiceProvider).loadSession();
+      if (session == null) return;
+      state = CloudSyncState(status: CloudSyncStatus.idle, session: session);
+    } catch (_) {
+      // Ignore secure-storage unavailability in headless test environments.
+    }
+  }
+
+  Future<String?> connect({
+    required String supabaseUrl,
+    required String anonKey,
+    required String email,
+    required String password,
+    required bool createAccount,
+    String? deviceName,
+  }) async {
+    if (_busy) return null;
+    _busy = true;
+    state = state.copyWith(status: CloudSyncStatus.syncing, clearError: true);
+    try {
+      final service = ref.read(cloudSyncServiceProvider);
+      final session = await service.connect(
+        supabaseUrl: supabaseUrl,
+        anonKey: anonKey,
+        email: email,
+        password: password,
+        createAccount: createAccount,
+        deviceName: deviceName,
+      );
+      state = CloudSyncState(status: CloudSyncStatus.syncing, session: session);
+      final synced = await service.syncNow();
+      state = synced;
+      ref.invalidate(preRestoreBackupInfoProvider);
+      return synced.status == CloudSyncStatus.error
+          ? synced.errorMessage
+          : null;
+    } on CloudSyncException catch (e) {
+      state = state.copyWith(
+        status: state.isConnected
+            ? CloudSyncStatus.error
+            : CloudSyncStatus.disconnected,
+        errorMessage: e.message,
+      );
+      return e.message;
+    } catch (e) {
+      state = state.copyWith(
+        status: state.isConnected
+            ? CloudSyncStatus.error
+            : CloudSyncStatus.disconnected,
+        errorMessage: e.toString(),
+      );
+      return e.toString();
+    } finally {
+      _busy = false;
+    }
+  }
+
+  Future<void> syncNow({CloudSyncResolution? resolution}) async {
+    if (_busy || !state.isConnected) return;
+    _busy = true;
+    state = state.copyWith(
+      status: CloudSyncStatus.syncing,
+      clearError: true,
+      clearConflict: resolution != null,
+    );
+    try {
+      final result = await ref
+          .read(cloudSyncServiceProvider)
+          .syncNow(resolution: resolution);
+      state = result;
+      ref.invalidate(preRestoreBackupInfoProvider);
+    } finally {
+      _busy = false;
+    }
+  }
+
+  void scheduleAutoSync() {
+    final session = state.session;
+    if (session == null ||
+        !session.autoSyncEnabled ||
+        state.status == CloudSyncStatus.conflict) {
+      return;
+    }
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(const Duration(seconds: 4), () {
+      unawaited(syncNow());
+    });
+  }
+
+  Future<void> setAutoSyncEnabled({required bool enabled}) async {
+    final updated = await ref
+        .read(cloudSyncServiceProvider)
+        .setAutoSyncEnabled(enabled: enabled);
+    if (updated != null) {
+      state = state.copyWith(session: updated);
+    }
+  }
+
+  Future<void> disconnect() async {
+    _debounceTimer?.cancel();
+    await ref.read(cloudSyncServiceProvider).disconnect();
+    state = const CloudSyncState.disconnected();
+  }
+}
+
+final cloudSyncControllerProvider =
+    NotifierProvider<CloudSyncNotifier, CloudSyncState>(
+  CloudSyncNotifier.new,
+);

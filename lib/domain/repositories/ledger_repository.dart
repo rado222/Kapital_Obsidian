@@ -43,6 +43,7 @@ abstract interface class LedgerRepository {
   Stream<String> watchLocaleCode();
   Stream<String> watchThemeModeCode();
   Stream<bool> watchPrivacyMode();
+  Stream<bool> watchAppLockEnabled();
   Stream<Map<String, String>> watchAccountSkins();
   Stream<bool> watchOnboardingSeen();
   Stream<WorkScheduleConfig> watchWorkSchedule();
@@ -192,6 +193,8 @@ abstract interface class LedgerRepository {
   Future<void> setThemeModeCode(String mode);
 
   Future<void> setPrivacyMode({required bool hidden});
+
+  Future<void> setAppLockEnabled({required bool enabled});
 
   Future<void> setAccountSkin(String accountId, String? skinId);
 
