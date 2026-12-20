@@ -17,7 +17,7 @@ val hasReleaseSigning = releaseKeystoreFile?.isFile == true &&
 
 android {
     namespace = "app.kapital.kapital"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
