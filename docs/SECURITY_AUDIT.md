@@ -2,7 +2,7 @@
 
 **Repository:** rado222/Kapital_Obsidian  
 **Reviewed ref:** main at `717d1577e7611fc8bf5b54492d97483b12dcc9f0`  
-**Status:** source review only; no local build, analyzer, or test run was performed.
+**Status:** initial source review plus backup-hardening changes on `audit/security-hardening`; no local build, analyzer, or test run was possible in this environment.
 
 ## Executive summary
 
@@ -16,15 +16,15 @@ The app is an offline-first Flutter ledger using Drift/SQLite. Financial amounts
 
 The export includes account names and balances, transaction amounts and notes, client names/phone numbers/notes, appointments, tasks, quick notes, exchange rates, and app settings. The UI copies the entire JSON to the clipboard. Clipboard contents may be visible to other apps, keyboard integrations, clipboard managers, or synced clipboard services depending on the device and OS configuration.
 
-**Recommendation:** replace clipboard-only export with an explicit file/share export flow, warn that the backup contains sensitive personal/financial data, and offer encrypted export with a user-chosen passphrase. Keep clipboard export only as an explicitly acknowledged advanced option, if retained.
+**Mitigation added on the audit branch:** a confirmation warning now explains that clipboard contents include sensitive financial and client data and may be exposed or synchronized. This reduces accidental copying but does not remove the underlying clipboard exposure. **Remaining recommendation:** move to an explicit file/share export flow and offer encryption with a user-chosen passphrase.
 
 ### [High] Restore accepts structurally incomplete backups and can replace the current database with partial data
 
 **Location:** `lib/ui/features/settings/settings_screen.dart::_showImportFromClipboardDialog`; `lib/data/repositories/drift_settings_store.dart::importLedgerJson`.
 
-The UI checks only the app marker and that `accounts` and `transactions` are lists. The importer treats many other collections as optional empty lists, clears all existing tables inside a transaction, and silently skips malformed rows. A truncated, hand-edited, or otherwise incomplete JSON file can therefore be accepted and restore only a subset of the original data. The transaction protects against SQL exceptions, but it does not protect against semantically incomplete data that the importer silently ignores.
+Previously, the importer accepted only a basic app marker and two list checks, then silently skipped malformed records while replacing the database. On the audit branch, validation now runs before the write transaction: it checks supported backup versions (1 and 2), requires every collection in version 2 backups, checks collection/row limits, validates required field types, rejects duplicate IDs, validates transaction kinds and positive amounts, and rejects invalid transfer details and non-positive exchange rates. Clipboard import is capped at 25 MB. Regression tests were added for missing collections, malformed account values, duplicate IDs, and preservation of existing data after rejection.
 
-**Recommendation:** validate backup version and all required collections before opening the write transaction; validate row types, required fields, IDs, numeric ranges, and cross-references; reject malformed records rather than silently skipping them; show a restore preview; and create a recoverable pre-restore backup before replacement. Add tests for truncated, wrong-version, malformed-row, duplicate-ID, and missing-collection inputs.
+**Remaining work:** add deeper cross-reference and optional-field validation, show a validation preview, and create a recoverable pre-restore backup before replacement. Runtime behavior still needs analyzer/test verification.
 
 ### [High] Android release builds use the debug signing key
 
@@ -46,9 +46,7 @@ SQLite is opened with WAL and `synchronous=NORMAL`; no database encryption or ke
 
 **Location:** `lib/ui/features/settings/settings_screen.dart::_showImportFromClipboardDialog`; `lib/data/repositories/drift_settings_store.dart::importLedgerJson`.
 
-The clipboard string is parsed as a whole and then iterated as arbitrary-length lists. There is no explicit maximum input size, collection-size limit, or strict backup schema/version validation. This is primarily a robustness/denial-of-service concern for malformed or unexpectedly large clipboard contents.
-
-**Recommendation:** impose a reasonable maximum backup size and per-collection limits, validate before any database mutation, and surface actionable validation errors.
+The clipboard string is parsed as a whole. The audit branch now limits clipboard backup imports to 25 MB and each collection to 100,000 rows, then validates the backup before database mutation. This reduces oversized-input and partial-import risks. Runtime performance and user-facing error quality remain to be tested.
 
 ## Positive controls observed
 
@@ -67,8 +65,8 @@ The clipboard string is parsed as a whole and then iterated as arbitrary-length 
 
 ## Recommended implementation order
 
-1. Harden backup validation and stop silent partial restores.
+1. Finish backup validation, including cross-references and pre-restore recovery.
 2. Replace clipboard-only backup export with a safer file-based flow and encryption option.
 3. Move Android release signing to protected secrets.
 4. Decide and implement database-at-rest encryption if required by the product threat model.
-5. Add regression tests and run analyzer/build/test CI.
+5. Run analyzer/build/test CI and verify behavior on devices.
