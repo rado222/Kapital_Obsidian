@@ -585,6 +585,31 @@ final allTimeClientIncomeProvider = Provider<ClientIncomeBreakdown>((ref) {
   );
 });
 
+final allTimeClientIncomeForPurposeProvider =
+    Provider.family<ClientIncomeBreakdown, AccountPurpose>((ref, purpose) {
+  final baseCurrency =
+      ref.watch(baseCurrencyProvider).value ?? CurrencyCatalog.rub;
+  final rateTable = ref.watch(exchangeRateTableProvider);
+  final transactions =
+      ref.watch(allTransactionsForClientsProvider).value ??
+          const <FinancialTransaction>[];
+  final clients = ref.watch(clientsProvider).value ?? const <Client>[];
+  final purposes =
+      ref.watch(accountPurposesProvider).value ??
+          const <String, AccountPurpose>{};
+  final scopedTransactions = transactions.where((transaction) {
+    return (purposes[transaction.accountId] ?? AccountPurpose.personal) ==
+        purpose;
+  }).toList();
+
+  return _computeAnalytics.computeClientIncomeBreakdown(
+    baseCurrency: baseCurrency,
+    rateTable: rateTable,
+    transactions: scopedTransactions,
+    clients: clients,
+  );
+});
+
 /// Expected unpaid revenue from scheduled appointments in the selected month.
 final periodScheduledRevenueProvider =
     Provider<({Money expectedTotal, int count})>((ref) {
