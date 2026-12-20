@@ -99,6 +99,7 @@ class _ScheduleAppointmentSheetState
   int _durationMinutes = 60;
   bool _paidImmediately = false;
   String? _selectedAccountId;
+  bool _accountManuallySelected = false;
   String? _errorText;
   bool _saving = false;
 
@@ -146,10 +147,17 @@ class _ScheduleAppointmentSheetState
         .where((service) => service.isActive)
         .toList();
     final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
+    final accountPurposes =
+        ref.watch(accountPurposesProvider).value ?? const <String, AccountPurpose>{};
     final theme = Theme.of(context);
 
-    if (_selectedAccountId == null && accounts.isNotEmpty) {
-      _selectedAccountId = accounts.first.id;
+    if (!_accountManuallySelected && accounts.isNotEmpty) {
+      final businessAccount = accounts.where(
+        (account) =>
+            (accountPurposes[account.id] ?? AccountPurpose.personal) ==
+            AccountPurpose.business,
+      ).firstOrNull;
+      _selectedAccountId = (businessAccount ?? accounts.first).id;
     }
 
     return Padding(
@@ -442,7 +450,10 @@ class _ScheduleAppointmentSheetState
                       ),
                     )
                     .toList(),
-                onChanged: (v) => setState(() => _selectedAccountId = v),
+                onChanged: (v) => setState(() {
+                  _selectedAccountId = v;
+                  _accountManuallySelected = true;
+                }),
               ),
             ],
             if (_errorText != null) ...[
