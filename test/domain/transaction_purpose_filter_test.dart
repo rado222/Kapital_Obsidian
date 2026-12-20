@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kapital/core/money/currency.dart';
 import 'package:kapital/domain/models/account.dart';
 import 'package:kapital/domain/models/financial_transaction.dart';
-import 'package:kapital/domain/usecases/transaction_purpose_filter.dart';
+import 'package:kapital/domain/use_cases/transaction_purpose_filter.dart';
 
 void main() {
   final now = DateTime.utc(2026, 12, 20);

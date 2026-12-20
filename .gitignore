@@ -47,8 +47,12 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
-# Build outputs
+# Build outputs & signing secrets
 *.apk
 *.aab
 *.ipa
+*.jks
+*.keystore
+key.properties
+windows/flutter/ephemeral/
 
