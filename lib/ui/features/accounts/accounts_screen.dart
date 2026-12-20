@@ -219,7 +219,13 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                         children: [
                           Expanded(
                             child: FilledButton.icon(
-                              onPressed: () => showAccountEditorSheet(context),
+                              onPressed: () => showAccountEditorSheet(
+                                context,
+                                initialPurpose:
+                                    _selectedFilter == _AccountPurposeFilter.business
+                                        ? AccountPurpose.business
+                                        : AccountPurpose.personal,
+                              ),
                               icon: const Icon(Icons.add_card_rounded, size: 17),
                               label: Text(
                                 context.tr('Новый кошелёк', 'New Wallet'),
