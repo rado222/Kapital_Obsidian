@@ -22,6 +22,8 @@ import 'package:kapital/ui/features/analytics/widgets/cashflow_charts_card.dart'
 import 'package:kapital/ui/features/analytics/widgets/category_breakdown_card.dart';
 import 'package:kapital/ui/features/analytics/widgets/client_income_card.dart';
 
+enum _AnalyticsPurposeFilter { all, personal, business }
+
 class AnalyticsScreen extends ConsumerStatefulWidget {
   const AnalyticsScreen({super.key});
 
@@ -34,7 +36,14 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   bool _showIncomeBreakdown = false;
   bool _clientPeriodAllTime = false;
   bool _showAllIncomeFeed = false;
-  AccountPurpose? _selectedPurpose;
+  _AnalyticsPurposeFilter _selectedPurposeFilter =
+      _AnalyticsPurposeFilter.all;
+
+  AccountPurpose? get _selectedPurpose => switch (_selectedPurposeFilter) {
+        _AnalyticsPurposeFilter.all => null,
+        _AnalyticsPurposeFilter.personal => AccountPurpose.personal,
+        _AnalyticsPurposeFilter.business => AccountPurpose.business,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -181,26 +190,26 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                 physics: AppTheme.scrollPhysics,
                 padding: const EdgeInsets.fromLTRB(14, 6, 14, 112),
                 children: [
-                  SegmentedButton<AccountPurpose?>(
+                  SegmentedButton<_AnalyticsPurposeFilter>(
                     segments: [
-                      ButtonSegment<AccountPurpose?>(
-                        value: null,
+                      ButtonSegment(
+                        value: _AnalyticsPurposeFilter.all,
                         label: Text(context.tr('Все', 'All')),
                       ),
-                      ButtonSegment<AccountPurpose?>(
-                        value: AccountPurpose.personal,
+                      ButtonSegment(
+                        value: _AnalyticsPurposeFilter.personal,
                         label: Text(context.tr('Личное', 'Personal')),
                         icon: const Icon(Icons.person_outline_rounded, size: 16),
                       ),
-                      ButtonSegment<AccountPurpose?>(
-                        value: AccountPurpose.business,
+                      ButtonSegment(
+                        value: _AnalyticsPurposeFilter.business,
                         label: Text(context.tr('Бизнес', 'Business')),
                         icon: const Icon(Icons.business_center_outlined, size: 16),
                       ),
                     ],
-                    selected: {_selectedPurpose},
+                    selected: {_selectedPurposeFilter},
                     onSelectionChanged: (selection) => setState(() {
-                      _selectedPurpose = selection.first;
+                      _selectedPurposeFilter = selection.first;
                       _clientPeriodAllTime = false;
                       _selectedSlice = -1;
                     }),
