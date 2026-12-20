@@ -240,51 +240,52 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                   if (_selectedPurpose != AccountPurpose.personal) ...[
                     ClientIncomeCard(
                       baseCurrency: baseCurrency,
-                    allTimeMode: _clientPeriodAllTime,
-                    clientShares: activeClientShares,
-                    clientTotal: activeClientTotal,
-                    otherIncome: activeOtherIncome,
-                    totalIncome: activeTotalIncome,
-                    nonClientIncomeTxs: nonClientIncomeTxs,
-                    expectedScheduledTotal: activeScheduled.expectedTotal,
-                    expectedScheduledCount: activeScheduled.count,
-                    privacyHidden: privacyHidden,
-                    onToggleAllTime: (v) =>
-                        setState(() => _clientPeriodAllTime = v),
-                    onTapClient: (share) {
-                      if (_selectedPurpose != null) {
-                        showTransactionsDrilldownSheet(
-                          context,
-                          title: share.client.name,
-                          total: share.amountInBase,
-                          transactions: share.transactions,
-                          accountsMap: accountsMap,
-                          categoriesMap: categoriesMap,
-                          baseCurrency: baseCurrency,
-                        );
-                      } else {
-                        showClientPaymentsSheet(
-                          context,
-                          ref,
-                          share: share,
-                          allTimeMode: _clientPeriodAllTime,
-                          accountsMap: accountsMap,
-                          baseCurrency: baseCurrency,
-                        );
-                      }
-                    },
-                    onTapOtherIncome: () => showTransactionsDrilldownSheet(
-                      context,
-                      title: context.tr(
-                        'Прочие доходы (без клиента)',
-                        'Other Income (no client)',
+                      allTimeMode: _clientPeriodAllTime,
+                      clientShares: activeClientShares,
+                      clientTotal: activeClientTotal,
+                      otherIncome: activeOtherIncome,
+                      totalIncome: activeTotalIncome,
+                      nonClientIncomeTxs: nonClientIncomeTxs,
+                      expectedScheduledTotal: activeScheduled.expectedTotal,
+                      expectedScheduledCount: activeScheduled.count,
+                      privacyHidden: privacyHidden,
+                      onToggleAllTime: (v) =>
+                          setState(() => _clientPeriodAllTime = v),
+                      onTapClient: (share) {
+                        if (_selectedPurpose != null) {
+                          showTransactionsDrilldownSheet(
+                            context,
+                            title: share.client.name,
+                            total: share.amountInBase,
+                            transactions: share.transactions,
+                            accountsMap: accountsMap,
+                            categoriesMap: categoriesMap,
+                            baseCurrency: baseCurrency,
+                          );
+                        } else {
+                          showClientPaymentsSheet(
+                            context,
+                            ref,
+                            share: share,
+                            allTimeMode: _clientPeriodAllTime,
+                            accountsMap: accountsMap,
+                            baseCurrency: baseCurrency,
+                          );
+                        }
+                      },
+                      onTapOtherIncome: () =>
+                          showTransactionsDrilldownSheet(
+                        context,
+                        title: context.tr(
+                          'Прочие доходы (без клиента)',
+                          'Other Income (no client)',
+                        ),
+                        total: activeOtherIncome,
+                        transactions: nonClientIncomeTxs,
+                        accountsMap: accountsMap,
+                        categoriesMap: categoriesMap,
+                        baseCurrency: baseCurrency,
                       ),
-                      total: activeOtherIncome,
-                      transactions: nonClientIncomeTxs,
-                      accountsMap: accountsMap,
-                      categoriesMap: categoriesMap,
-                      baseCurrency: baseCurrency,
-                    ),
                     ),
                   ],
                   if (activeIncomeTxs.isNotEmpty) ...[
