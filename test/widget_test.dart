@@ -76,6 +76,11 @@ class _FakeSettingsRepo implements LedgerRepository {
     yield Map.unmodifiable(accountSkins);
     yield* _skinsCtrl.stream;
   }
+  @override
+  Stream<Map<String, AccountPurpose>> watchAccountPurposes() async* {
+    yield const <String, AccountPurpose>{};
+  }
+
 
   @override
   Future<void> setAccountSkin(String accountId, String? skinId) async {
