@@ -575,6 +575,47 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
       return;
     }
 
+    var purposeToSave = _purpose;
+    if (_isEdit) {
+      final currentPurposes = ref.read(accountPurposesProvider).value ??
+          await ref.read(accountPurposesProvider.future);
+      final previousPurpose =
+          currentPurposes[widget.existing!.id] ?? AccountPurpose.personal;
+      if (!_purposeTouched) {
+        purposeToSave = previousPurpose;
+      }
+      if (purposeToSave != previousPurpose) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(
+              context.tr(
+                'Изменить назначение счёта?',
+                'Change account purpose?',
+              ),
+            ),
+            content: Text(
+              context.tr(
+                'Все операции по этому счёту будут относиться к новому разделу. Личная и бизнес-аналитика, а также фильтр журнала операций изменятся. Сами операции и баланс не изменятся.',
+                'All transactions in this wallet will move to the new section. Personal/business analytics and the transaction ledger filter will change. The transactions and balance themselves will not change.',
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(context.tr('Отмена', 'Cancel')),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(context.tr('Перенести историю', 'Move history')),
+              ),
+            ],
+          ),
+        );
+        if (!mounted || confirmed != true) return;
+      }
+    }
+
     final repo = ref.read(ledgerRepositoryProvider);
     final String savedAccountId;
     if (_isEdit) {
@@ -600,7 +641,7 @@ class _AccountEditorSheetState extends ConsumerState<AccountEditorSheet> {
       );
       savedAccountId = created.id;
     }
-    await repo.setAccountPurpose(savedAccountId, _purpose);
+    await repo.setAccountPurpose(savedAccountId, purposeToSave);
     await repo.setAccountSkin(savedAccountId, _selectedSkinId);
 
     if (mounted) Navigator.of(context).pop();
