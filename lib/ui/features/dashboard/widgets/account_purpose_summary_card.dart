@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:kapital/app/theme/app_theme.dart';
 import 'package:kapital/core/money/money.dart';
 import 'package:kapital/l10n/l10n_helpers.dart';
+import 'package:kapital/ui/features/dashboard/widgets/dashboard_cards.dart';
 
 /// Side-by-side view of personal and business balances and period cash flow.
 class AccountPurposeSummaryCard extends StatelessWidget {
