@@ -9,12 +9,15 @@ import 'package:kapital/domain/models/account.dart';
 import 'package:kapital/domain/models/category.dart';
 import 'package:kapital/domain/models/client_appointment.dart';
 import 'package:kapital/domain/models/financial_transaction.dart';
+import 'package:kapital/domain/usecases/transaction_purpose_filter.dart';
 import 'package:kapital/l10n/l10n_helpers.dart';
 import 'package:kapital/ui/core/currency_switcher_sheet.dart';
 import 'package:kapital/ui/core/tactile.dart';
 import 'package:kapital/ui/core/transaction_tile.dart';
 import 'package:kapital/ui/features/dashboard/widgets/dashboard_cards.dart';
 import 'package:kapital/ui/features/transactions/new_transaction_sheet.dart';
+
+enum _TransactionPurposeFilter { all, personal, business }
 
 class TransactionsScreen extends ConsumerStatefulWidget {
   const TransactionsScreen({this.initialAccountId, super.key});
@@ -27,6 +30,7 @@ class TransactionsScreen extends ConsumerStatefulWidget {
 
 class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   TransactionKind? _kindFilter;
+  _TransactionPurposeFilter _purposeFilter = _TransactionPurposeFilter.all;
   String? _accountIdFilter;
   String _searchQuery = '';
 
@@ -48,6 +52,14 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     final baseCurrency =
         ref.watch(baseCurrencyProvider).value ?? CurrencyCatalog.rub;
     final privacyHidden = ref.watch(privacyModeProvider);
+    final accountPurposes =
+        ref.watch(accountPurposesProvider).value ??
+            const <String, AccountPurpose>{};
+    final selectedPurpose = switch (_purposeFilter) {
+      _TransactionPurposeFilter.all => null,
+      _TransactionPurposeFilter.personal => AccountPurpose.personal,
+      _TransactionPurposeFilter.business => AccountPurpose.business,
+    };
     final theme = Theme.of(context);
 
     final accountsMap = {for (final a in allAccounts) a.id: a};
@@ -91,6 +103,50 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                   ),
                 ),
               ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<_TransactionPurposeFilter>(
+                    segments: [
+                      ButtonSegment(
+                        value: _TransactionPurposeFilter.all,
+                        label: Text(context.tr('Все', 'All')),
+                      ),
+                      ButtonSegment(
+                        value: _TransactionPurposeFilter.personal,
+                        label: Text(context.tr('Личное', 'Personal')),
+                        icon: const Icon(Icons.person_outline_rounded, size: 16),
+                      ),
+                      ButtonSegment(
+                        value: _TransactionPurposeFilter.business,
+                        label: Text(context.tr('Бизнес', 'Business')),
+                        icon: const Icon(
+                          Icons.business_center_outlined,
+                          size: 16,
+                        ),
+                      ),
+                    ],
+                    selected: {_purposeFilter},
+                    onSelectionChanged: (selection) => setState(
+                      () => _purposeFilter = selection.first,
+                    ),
+                  ),
+                ),
+              ),
+              if (selectedPurpose != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                  child: Text(
+                    context.tr(
+                      'Переводы между личными и бизнес-счетами видны в обоих разделах.',
+                      'Transfers between personal and business wallets appear in both views.',
+                    ),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -241,6 +297,14 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                   ),
                   data: (items) {
                     final filtered = items.where((tx) {
+                      if (selectedPurpose != null &&
+                          !transactionBelongsToPurpose(
+                            transaction: tx,
+                            purpose: selectedPurpose,
+                            accountPurposes: accountPurposes,
+                          )) {
+                        return false;
+                      }
                       if (_accountIdFilter != null &&
                           tx.accountId != _accountIdFilter &&
                           tx.destinationAccountId != _accountIdFilter) {
