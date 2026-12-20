@@ -144,7 +144,7 @@ class SupabaseVaultClient {
       throw _buildHttpError(response);
     }
 
-    final decoded = jsonDecode(response.body);
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
     if (decoded is! List<dynamic> || decoded.isEmpty) {
       return null;
     }
@@ -208,7 +208,7 @@ class SupabaseVaultClient {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw _buildHttpError(response);
     }
-    final decoded = jsonDecode(response.body);
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
     if (decoded is! Map<Object?, Object?>) {
       throw const CloudSyncException('Unexpected response from Supabase Auth.');
     }
@@ -246,7 +246,7 @@ class SupabaseVaultClient {
 
   CloudSyncException _buildHttpError(http.Response response) {
     try {
-      final decoded = jsonDecode(response.body);
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
       if (decoded is Map<Object?, Object?>) {
         final msg = (decoded['error_description'] ??
                 decoded['msg'] ??
